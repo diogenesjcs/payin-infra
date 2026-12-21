@@ -29,7 +29,7 @@ Cada item resolve uma dúvida do contexto técnico. Nenhum introduz ferramenta f
 | uv | `uv` | 0.14.0 | ADR-0034 (pré-requisito do Spec Kit) |
 | Spec Kit | `"pipx:git+https://github.com/github/spec-kit.git"` | v1.5.1 | ADR-0034 |
 | Claude Code | `claude` | 2.1.353 | ADR-0034 |
-| jq | `jq` | versão estável na implementação | auxiliar dos scripts (ver R5) |
+| jq | `jq` | 1.8.2 | auxiliar dos scripts (ver R5) |
 
 **Alternativas rejeitadas:** `latest` ou faixas (`1.38`): violam a ADR-0036 e o princípio IV.
 
