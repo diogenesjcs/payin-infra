@@ -37,3 +37,13 @@ tasks:
     desc: Remove a CA local das raízes confiáveis do Windows (a CA continua)
     cmds:
       - ./scripts/ca.sh untrust-windows
+
+  up:corp:
+    desc: Sobe o plano corporativo (pré-voo, certificado da borda, compose --wait)
+    cmds:
+      - ./scripts/corp.sh up
+
+  down:
+    desc: Para o plano corporativo, preservando os volumes
+    cmds:
+      - ./scripts/corp.sh down
