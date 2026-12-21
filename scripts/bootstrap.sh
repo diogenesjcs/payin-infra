@@ -27,8 +27,34 @@ install_mise() {
   curl -fsSL https://mise.run | MISE_VERSION="v$MISE_VERSION" MISE_QUIET=1 sh
 }
 
+install_tools() {
+  cd "$REPO_ROOT"
+  mise trust --quiet "$REPO_ROOT/mise.toml"
+
+  # Token do gh, se houver, só para este processo (FR-015). Nunca gravado nem impresso.
+  if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+    local token
+    token="$(gh auth token 2>/dev/null || true)"
+    if [ -n "$token" ]; then export GITHUB_TOKEN="$token"; fi
+  fi
+
+  step "instalando ferramentas do mise.toml"
+  local log
+  log="$(mktemp)"
+  if ! mise install --yes 2>&1 | tee "$log"; then
+    if grep -qiE 'rate limit|API rate|403' "$log"; then
+      rm -f "$log"
+      die "limite da API do GitHub atingido: rode 'gh auth login' e repita 'task tools'"
+    fi
+    rm -f "$log"
+    die "mise install falhou (veja as mensagens acima)"
+  fi
+  rm -f "$log"
+}
+
 main() {
   install_mise
+  install_tools
   step "pronto"
 }
 
