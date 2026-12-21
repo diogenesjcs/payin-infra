@@ -69,7 +69,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 - [X] T014 [P] [US2] Grupo `memória` em `scripts/doctor.sh`: `MemTotal` de `/proc/meminfo` em GiB, sem swap, mínimo `max(23, DOCTOR_MIN_MEM_GB)` (FR-007, FR-017)
 - [X] T015 [P] [US2] Grupo `portas` em `scripts/doctor.sh`: lista do Taskfile mais `DOCTOR_EXTRA_PORTS`; distro por `ss -ltnH` (IPv4 e IPv6, qualquer endereço); Windows por `netstat.exe -ano -p TCP` e `-p TCPv6` via interop, com PID; interop indisponível vira ✘ com motivo (FR-008, FR-017; data-model.md `Porta reservada.Porta`)
 - [X] T016 [P] [US2] Grupo `docker` em `scripts/doctor.sh`: `docker info --format '{{.ServerVersion}}'` com limite de 10 s; falha de permissão ou daemon parado vira ✘ com a mensagem (FR-009)
-- [ ] T017 [US2] Rodar os cenários US2-1 a US2-5, US2-2b e FR-012 do quickstart; medir o tempo de US2-1 (SC-003) e conferir que cada falha provocada aparece com ✘ e nenhum item saudável com ✘ (SC-004), e que nenhuma linha da saída contém token (FR-016)
+- [X] T017 [US2] Rodar os cenários US2-1 a US2-5, US2-2b e FR-012 do quickstart; medir o tempo de US2-1 (SC-003) e conferir que cada falha provocada aparece com ✘ e nenhum item saudável com ✘ (SC-004), e que nenhuma linha da saída contém token (FR-016)
 
 **Checkpoint**: `task doctor` passa na distro principal
 

@@ -23,7 +23,7 @@ Interface que pessoas, agentes e o CI podem usar. Mudanças incompatíveis exige
 | Efeitos | Nenhum (somente leitura); não usa rede; nunca imprime tokens |
 | Ordem | `config` → `versões` → `memória` → `portas` → `docker` |
 | Continuidade | Todos os itens rodam, mesmo depois de um ✘ |
-| Código | 0 se nenhum ✘; 1 caso contrário |
+| Código | `scripts/doctor.sh`: 0 se nenhum ✘, 1 caso contrário. `task doctor` repassa sucesso como 0 e falha como código diferente de zero (o `task` usa 201) |
 
 ### Formato da saída
 
