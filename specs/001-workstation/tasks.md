@@ -91,7 +91,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 ## Phase 6: Polish
 
 - [X] T020 [P] Atualizar `specs/README.md` com o status final da feature
-- [ ] T021 [P] Atualizar a tabela de estado do `README.md` (F0 concluída) e os valores medidos (disco, tempos) no fechamento das issues
+- [X] T021 [P] Atualizar a tabela de estado do `README.md` (F0 concluída) e os valores medidos (disco, tempos) no fechamento das issues
 
 ---
 

@@ -8,7 +8,7 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | em andamento |
+| F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
 | F1 | Plano corporativo | — |
 | F2+ | Cluster, GitOps, dados, observabilidade | — |
 
