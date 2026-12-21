@@ -47,7 +47,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 
 - [ ] T004 [US1] Criar `scripts/secrets-init.sh`: pasta 700; para cada nome de `config/secrets.list`, se o arquivo faltar, gerar 40 caracteres alfanuméricos com `openssl rand` e gravar com `umask 077` e `noclobber`, sem quebra de linha (data-model.md `Segredo do bootstrap.valor`; FR-001, FR-003, research R1)
 - [ ] T005 [US1] Em `scripts/secrets-init.sh`: corrigir pasta fora de 700 e arquivo fora de 600 com aviso; arquivo vazio gera ✘ e código ≠ 0 sem ser preenchido; nenhuma linha de saída contém valor (spec, casos de borda; contrato)
-- [ ] T006 [P] [US1] Criar `scripts/ca.sh init`: `CAROOT=$CA_DIR mkcert -install`; não recria a CA existente; reinstala a confiança na distro se faltar; chaves com permissão 600 (data-model.md `CA local.chave`; FR-004, FR-014, research R2)
+- [ ] T006 [P] [US1] Criar `scripts/ca.sh init`: `CAROOT=$CA_DIR mkcert -install`; não recria a CA existente; reinstala a confiança na distro se faltar; chaves com permissão 600 (data-model.md `CA local.chave`, `CA local.confiança na distro`; FR-004, FR-014, research R2)
 - [ ] T007 [US1] Em `scripts/ca.sh`: subcomandos `trust-windows` e `untrust-windows` com `certutil.exe -user` pelo interop, idempotentes pelo número de série da raiz; recusa da confirmação dá ✘ e código ≠ 0 (data-model.md `CA local.confiança no Windows`; FR-005, research R3)
 - [ ] T008 [US1] Acrescentar ao `Taskfile.yml` os alvos `secrets:init`, `ca:init`, `ca:trust-windows` e `ca:untrust-windows`, finos, chamando os scripts (contrato)
 - [ ] T009 [US1] Rodar os cenários da História 1 do quickstart e anotar os resultados para o fechamento da F1.1 (SC-003, parte de segredos e CA)
