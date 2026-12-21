@@ -48,7 +48,8 @@ Toda ferramenta, imagem, chart e provider MUST ter versão fixada no código, co
 - Ferramentas da estação em `mise.toml`; imagens com tag e digest; providers com lock file.
 - `latest`, faixas de versão e instalação sem versão são proibidos.
 - `task doctor` MUST falhar quando a versão instalada divergir da fixada.
-- Versões mudam só na etapa `Fn.0` ou por correção de segurança ou bug que bloqueie a etapa.
+- Versões são fixadas no plano do bloco que introduz o componente e mudam só por correção de
+  segurança ou bug que bloqueie o trabalho.
 
 **Por quê:** recriar o ambiente MUST dar o mesmo resultado em qualquer dia.
 
@@ -97,16 +98,17 @@ A estação tem 32 GB de RAM e o WSL recebe 24 GB.
 
 ## Fluxo de desenvolvimento
 
-- **Uma etapa do roadmap = uma feature** `specs/NNN-*`, seguindo o
+- **Um bloco do roadmap = uma feature** `specs/NNN-*` ([ADR-0039](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/adr/0039-roadmap-condensado-e-sdd-por-bloco.md)), seguindo o
   [processo SDD](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/sdd-process.md)
   (§11 para repositórios de plataforma).
 - **Specs descrevem capacidades**, verificáveis por comando. Ferramentas aparecem na spec só
   quando uma ADR já as decidiu.
-- **Portões obrigatórios:** `clarify` até zerar `[NEEDS CLARIFICATION]`; revisão da spec e do plano
-  pelo usuário; `checklist` com foco em operação (recriação, idempotência, segredos, portas,
-  memória); `analyze` limpo; `converge` até `Converged`.
+- **Portões obrigatórios:** `clarify` até zerar `[NEEDS CLARIFICATION]`; `checklist` com foco em
+  operação (recriação, idempotência, segredos, portas, memória); `analyze` limpo; spec, plano,
+  checklist e tarefas revisados pelo usuário **num único PR por bloco**; `converge` até
+  `Converged` antes do PR de implementação.
 - **Checklists e aprovações são do usuário.** O agente nunca marca checklist nem aprova spec ou
-  plano.
+  plano, salvo instrução explícita do usuário.
 - **Specs entregues não mudam** (*flow-forward*): mudança de comportamento gera feature nova com
   `Substitui:` ou `Estende:`, e `specs/README.md` é atualizado no mesmo commit.
 - **Commits** seguem Conventional Commits. Uma tarefa = um commit.
@@ -125,4 +127,4 @@ ADR vence e esta constituição é emendada.
 - **A partir da F5**, o preset `payin-base` é aplicado e esta constituição permanece como
   acréscimo de infraestrutura.
 
-**Versão**: 1.0.0 | **Ratificada**: 2026-12-21 | **Última emenda**: 2026-12-21
+**Versão**: 1.1.0 | **Ratificada**: 2026-12-21 | **Última emenda**: 2026-12-21
