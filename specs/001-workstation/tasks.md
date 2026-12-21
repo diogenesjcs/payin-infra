@@ -82,7 +82,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 **Independent Test**: [quickstart §História 3](quickstart.md#história-3-distro-limpa), com aprovação do usuário
 
 - [X] T018 [US3] Reescrever `README.md` com o passo a passo da distro limpa: pré-requisitos (F0.1), clone por HTTPS, `scripts/bootstrap.sh` na primeira vez, `exec bash`, `task tools`, `gh auth login` e `gh auth setup-git` como entradas do usuário, `task doctor`; seção de solução de problemas (limite do GitHub, interop, porta ocupada) (FR-013)
-- [ ] T019 [US3] Com aprovação do usuário: criar a distro `payin-clean-test`, seguir só o README, registrar o resultado de `task doctor`, remover a distro e conferir que `Ubuntu-24.04` e o Docker continuam funcionando (US3-1, US3-2, SC-001)
+- [X] T019 [US3] Com aprovação do usuário: criar a distro `payin-clean-test`, seguir só o README, registrar o resultado de `task doctor`, remover a distro e conferir que `Ubuntu-24.04` e o Docker continuam funcionando (US3-1, US3-2, SC-001)
 
 **Checkpoint**: critério de pronto da F0 atendido; F0.4 pode ser fechada
 
@@ -90,8 +90,8 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 
 ## Phase 6: Polish
 
-- [ ] T020 [P] Atualizar `specs/README.md` com o status final da feature
-- [ ] T021 [P] Atualizar a tabela de estado do `README.md` (F0 concluída) e os valores medidos (disco, tempos) no fechamento das issues
+- [X] T020 [P] Atualizar `specs/README.md` com o status final da feature
+- [X] T021 [P] Atualizar a tabela de estado do `README.md` (F0 concluída) e os valores medidos (disco, tempos) no fechamento das issues
 
 ---
 
