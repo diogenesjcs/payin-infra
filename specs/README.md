@@ -4,4 +4,4 @@ Comportamento vigente deste repositório. Specs entregues não mudam (*flow-forw
 
 | Feature | Etapas | Status | Relações |
 |---|---|---|---|
-| [001-workstation](001-workstation/spec.md) | F0.3, F0.4 | em revisão | — |
+| [001-workstation](001-workstation/spec.md) | F0.3, F0.4 | spec aprovada; plano em revisão | — |
