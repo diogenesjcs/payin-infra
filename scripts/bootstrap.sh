@@ -52,9 +52,20 @@ install_tools() {
   rm -f "$log"
 }
 
+activate_shell() {
+  local rc="$HOME/.bashrc"
+  if grep -qF 'mise activate bash' "$rc" 2>/dev/null; then
+    step "ativação do mise já está no ~/.bashrc"
+    return
+  fi
+  printf '\n# mise (payin-infra)\neval "$(%s activate bash)"\n' "$HOME/.local/bin/mise" >> "$rc"
+  step "ativação do mise acrescentada ao ~/.bashrc (abra um shell novo ou rode: exec bash)"
+}
+
 main() {
   install_mise
   install_tools
+  activate_shell
   step "pronto"
 }
 
