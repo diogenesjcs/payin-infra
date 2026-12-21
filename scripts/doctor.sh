@@ -111,36 +111,23 @@ check_memory() {
   fi
 }
 
-NETSTAT=/mnt/c/Windows/System32/netstat.exe
-
-# Converte a saída do netstat.exe em "porta pid" das portas em escuta. Usa o endereço
-# remoto ":0", que independe do idioma do Windows (que traduz LISTENING).
-parse_netstat() {
-  tr -d '\r' | awk '$1 ~ /^TCP/ && $3 ~ /:0$/ { n = split($2, a, ":"); print a[n], $NF }'
-}
+# shellcheck source=lib/ports.sh
+source "$REPO_ROOT/scripts/lib/ports.sh"
 
 check_ports() {
   section "portas"
   local ports="${DOCTOR_PORTS:-80 443 2222 6443 8443} ${DOCTOR_EXTRA_PORTS:-}"
-  local raw="" win="" win_ok=0 distro
-  if [ -x "$NETSTAT" ] && raw="$({ "$NETSTAT" -ano -p TCP && "$NETSTAT" -ano -p TCPv6; } 2>/dev/null)"; then
-    win_ok=1
-    win="$(parse_netstat <<<"$raw")"
+  ports_scan
+  if [ "$PORTS_WIN_OK" -eq 1 ]; then
     ok "interop do Windows" "netstat.exe disponível"
   else
     fail "interop do Windows" "netstat.exe indisponível; portas do Windows não verificadas"
   fi
-  distro="$(ss -ltnH 2>/dev/null | awk '{ n = split($4, a, ":"); print a[n] }')"
 
-  local p busy pid sides
-  sides="distro"; [ "$win_ok" -eq 1 ] && sides="windows, distro"
+  local p busy sides
+  sides="distro"; [ "$PORTS_WIN_OK" -eq 1 ] && sides="windows, distro"
   for p in $ports; do
-    busy=""
-    if grep -qx "$p" <<<"$distro"; then busy="distro"; fi
-    if [ "$win_ok" -eq 1 ]; then
-      pid="$(awk -v p="$p" '$1 == p { print $2; exit }' <<<"$win")"
-      if [ -n "$pid" ]; then busy="${busy:+$busy, }windows, PID $pid"; fi
-    fi
+    busy="$(port_busy "$p")"
     if [ -z "$busy" ]; then ok "porta $p" "livre ($sides)"; else fail "porta $p" "ocupada ($busy)"; fi
   done
 }
