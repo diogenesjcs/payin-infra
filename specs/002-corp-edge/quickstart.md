@@ -37,7 +37,7 @@ Entrada da pessoa: `task ca:trust-windows`, confirmar a janela do Windows e abri
 | US2-2 HTTPS | `curl -sS -o /dev/null -w '%{http_code}' https://mail.localtest.me` | `200` |
 | US2-3 redirecionamento | `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://mail.localtest.me` | `301 https://mail.localtest.me/` (spec: 301 ou 308) |
 | US2-4 Windows | `task ca:trust-windows`; abrir `https://mail.localtest.me` no navegador | Sem aviso de certificado |
-| US2-4 Windows (comando) | `curl.exe -sS -o NUL -w '%{http_code}' https://mail.localtest.me` | `200` (o `curl.exe` usa o repositório do Windows) |
+| US2-4 Windows (comando) | `curl.exe -sS --ssl-no-revoke -o NUL -w '%{http_code}' https://mail.localtest.me` | `200`. O `curl.exe` usa o repositório do Windows; `--ssl-no-revoke` porque certificados do mkcert não têm lista de revogação (navegadores não exigem) |
 | US2-5 down | `task down; docker compose ps -a -q \| wc -l; docker volume ls -q \| grep payin-corp` | `0` contêineres; volume `payin-corp_mailpit-data` existe; portas 80 e 443 livres (`task doctor` volta a passar) |
 | US2-6 idempotência | `task up:corp; docker compose ps --format '{{.Name}} {{.CreatedAt}}' > /tmp/a; task up:corp; docker compose ps --format '{{.Name}} {{.CreatedAt}}' > /tmp/b; diff /tmp/a /tmp/b` | Sem diferença |
 | US2-7 de dentro da rede | `docker compose run --rm probe -sS -o /dev/null -w '%{http_code}' --cacert /etc/payin/ca.pem https://mail.localtest.me` | `200` |
