@@ -1,6 +1,6 @@
-# Plano corporativo (ADR-0003, ADR-0037), operado por `task up:corp`.
+# Plano corporativo (ADR-0003, ADR-0037), operado por `task up:corp` e `task down`.
 # Versões fixadas com tag e digest (ADR-0036), escolhidas na etapa F1.0.
-# Cada serviço entra na sua etapa da F1 e herda a imagem daqui: `<<: *img-traefik`.
+# Cada serviço herda a imagem daqui: `<<: *img-traefik`.
 name: payin-corp
 
 x-images:
@@ -10,17 +10,85 @@ x-images:
   # SMTP de teste (ADR-0003) — F1.1
   mailpit: &img-mailpit
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+  # Sonda de teste dentro da rede (spec 002, research R9) — F1.1
+  curl: &img-curl
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
   # SCM, registry e packages (ADR-0005) — F1.2
   gitlab: &img-gitlab
     image: gitlab/gitlab-ce:19.7.0-ce.0@sha256:ee679d1bf127f7494bf39b8028193b4fab2dc71705856c19fc6f78ef94fc3716
-  # Identidade (ADR-0011) — F1.3
+  # Identidade (ADR-0011) — F1.2
   keycloak: &img-keycloak
     image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
-  # Banco do Keycloak — F1.3. Major 18: a versão testada pelo Keycloak 26.8 (postgresql.version no pom).
+  # Banco do Keycloak — F1.2. Major 18: a versão testada pelo Keycloak 26.8 (postgresql.version no pom).
   keycloak-db: &img-keycloak-db
     image: postgres:18.7-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
-  # Cofre (ADR-0013) — F1.4. Mesma versão do CLI no mise.toml.
+  # Cofre (ADR-0013) — F1.2. Mesma versão do CLI no mise.toml.
   openbao: &img-openbao
     image: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
 
-services: {}
+# Hosts corporativos (convenções §1). Dentro da rede, resolvem para a borda (research R7).
+# A mesma lista aparece na regra TCP de edge/dynamic/routes.yml; o quickstart confere as duas.
+x-corp-hosts: &corp-hosts
+  - gitlab.localtest.me
+  - registry.localtest.me
+  - sso.localtest.me
+  - vault.localtest.me
+  - mail.localtest.me
+  - edge.localtest.me
+  - sonar.localtest.me
+  - pact.localtest.me
+
+services:
+  traefik:
+    <<: *img-traefik
+    restart: unless-stopped
+    # Só loopback (FR-016).
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./edge/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./edge/dynamic:/etc/traefik/dynamic:ro
+      - ${HOME}/.payin/ca/edge:/certs:ro
+    networks:
+      payin-corp:
+        aliases: *corp-hosts
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    mem_limit: 128m
+
+  mailpit:
+    <<: *img-mailpit
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+    # SMTP (1025) e interface (8025) só dentro da rede; a interface sai pela borda.
+    networks: [payin-corp]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    mem_limit: 64m
+
+  # Sonda de teste: docker compose run --rm probe --cacert /etc/payin/ca.pem https://...
+  probe:
+    <<: *img-curl
+    profiles: [test]
+    networks: [payin-corp]
+    volumes:
+      - ${HOME}/.payin/ca/rootCA.pem:/etc/payin/ca.pem:ro
+
+networks:
+  payin-corp:
+    name: payin-corp
+
+volumes:
+  mailpit-data:

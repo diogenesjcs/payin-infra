@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# task up:corp | down: plano corporativo em compose.
+# Contrato: specs/002-corp-edge/contracts/cli.md (pré-voo, certificado da borda, compose --wait).
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/output.sh
+source "$REPO_ROOT/scripts/lib/output.sh"
+# shellcheck source=lib/paths.sh
+source "$REPO_ROOT/scripts/lib/paths.sh"
+# shellcheck source=lib/ports.sh
+source "$REPO_ROOT/scripts/lib/ports.sh"
+cd "$REPO_ROOT"
+
+EDGE_PORTS="80 443"
+WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-90}"
+RENEW_BEFORE=2592000   # 30 dias, em segundos
+
+traefik_running() {
+  [ -n "$(docker compose ps -q --status running traefik 2>/dev/null)" ]
+}
+
+preflight() {
+  section "pré-voo"
+  if timeout 10 docker info >/dev/null 2>&1; then
+    ok "docker" "responde"
+  else
+    fail "docker" "não responde (Docker Desktop ligado e integrado a esta distro?)"
+    summary || true
+    exit 1
+  fi
+
+  local name f
+  while IFS= read -r name; do
+    f="$SECRETS_DIR/$name"
+    if [ -s "$f" ]; then ok "segredo $name" "presente"; else fail "segredo $name" "ausente — rode task secrets:init"; fi
+  done < <(secret_names)
+
+  if [ -f "$CA_CERT" ] && [ -f "$CA_KEY" ]; then ok "CA local" "presente"; else fail "CA local" "ausente — rode task ca:init"; fi
+
+  if traefik_running; then
+    ok "portas $EDGE_PORTS" "já com a borda deste projeto"
+  else
+    ports_scan
+    local p busy
+    for p in $EDGE_PORTS; do
+      busy="$(port_busy "$p")"
+      if [ -z "$busy" ]; then ok "porta $p" "livre"; else fail "porta $p" "ocupada ($busy)"; fi
+    done
+  fi
+
+  if [ "$OUT_FAILED" -gt 0 ]; then
+    summary || true
+    exit 1
+  fi
+}
+
+# Devolve 0 se o certificado da borda precisa ser (re)emitido (research R8).
+edge_cert_needs_issue() {
+  [ -f "$EDGE_CERT" ] && [ -f "$EDGE_KEY" ] || return 0
+  openssl verify -CAfile "$CA_CERT" "$EDGE_CERT" >/dev/null 2>&1 || return 0
+  openssl x509 -in "$EDGE_CERT" -noout -checkend "$RENEW_BEFORE" >/dev/null 2>&1 || return 0
+  return 1
+}
+
+EDGE_CERT_ISSUED=0
+edge_cert() {
+  section "certificado da borda"
+  if edge_cert_needs_issue; then
+    command -v mkcert >/dev/null 2>&1 || die "mkcert não encontrado (rode task tools)"
+    [ -d "$EDGE_CERT_DIR" ] || (umask 077 && mkdir "$EDGE_CERT_DIR")
+    chmod 700 "$EDGE_CERT_DIR"
+    mkcert -cert-file "$EDGE_CERT" -key-file "$EDGE_KEY" '*.localtest.me' localtest.me >/dev/null 2>&1 \
+      || die "mkcert não emitiu o certificado da borda"
+    chmod 600 "$EDGE_KEY"
+    chmod 644 "$EDGE_CERT"
+    EDGE_CERT_ISSUED=1
+    ok "*.localtest.me" "emitido, válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
+  else
+    ok "*.localtest.me" "válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
+  fi
+}
+
+cmd_up() {
+  preflight
+  edge_cert
+  local was_running=0
+  if traefik_running; then was_running=1; fi
+  section "compose"
+  if ! docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"; then
+    fail "serviços" "não ficaram saudáveis em ${WAIT_TIMEOUT}s; contêineres mantidos para diagnóstico"
+    docker compose ps -a --format 'table {{.Service}}\t{{.Status}}'
+    printf '\nlogs: docker compose logs <serviço> · limpar: task down\n'
+    summary || true
+    exit 1
+  fi
+  # O Traefik não relê o certificado padrão sozinho: reinicia se ele mudou com a borda no ar.
+  if [ "$EDGE_CERT_ISSUED" -eq 1 ] && [ "$was_running" -eq 1 ]; then
+    docker compose restart traefik >/dev/null
+    docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" traefik >/dev/null
+  fi
+  ok "serviços" "$(docker compose ps --format '{{.Service}}' | sort | paste -sd ' ')"
+  summary
+}
+
+cmd_down() {
+  section "compose"
+  docker compose down --remove-orphans
+  ok "plano corporativo" "parado; volumes preservados"
+  summary
+}
+
+case "${1:-}" in
+  up) cmd_up ;;
+  down) cmd_down ;;
+  *) die "uso: $0 up|down" ;;
+esac

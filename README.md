@@ -65,6 +65,35 @@ task doctor
 
 As versões ficam no [`mise.toml`](mise.toml) e a do mise em [`scripts/bootstrap.sh`](scripts/bootstrap.sh). Atualizar uma ferramenta é trocar a versão ali e rodar `task tools`.
 
+## Plano corporativo
+
+Borda HTTPS em `*.localtest.me` (Traefik) e Mailpit, em compose ([spec 002](specs/002-corp-edge/spec.md)). Rode na ordem:
+
+```bash
+task secrets:init        # segredos do bootstrap em ~/.payin/secrets (nunca sobrescreve)
+task ca:init             # CA local em ~/.payin/ca, confiada na distro (usa sudo)
+task ca:trust-windows    # entrada sua: o Windows pede confirmação para confiar na CA
+task up:corp             # sobe a borda e o Mailpit; termina quando estão saudáveis
+```
+
+| Endereço | O que é |
+|---|---|
+| `https://mail.localtest.me` | Mailpit; os contêineres enviam e-mail para `mailpit:1025` |
+| `https://edge.localtest.me` | Painel da borda, somente leitura |
+| Outro `*.localtest.me` corporativo ainda sem serviço | 404 da borda |
+| Qualquer outro `*.localtest.me` | Repassado por SNI, sem abrir o TLS, para o gateway do cluster em `127.0.0.1:8443` |
+
+| Comando | O que faz |
+|---|---|
+| `task down` | Para o plano; os volumes continuam |
+| `task ca:untrust-windows` | Remove a CA das raízes confiáveis do Windows; a CA em `~/.payin/ca` continua |
+
+- Tudo escuta só em `127.0.0.1`: nada fica acessível a outras máquinas da rede.
+- Com o plano no ar, `task doctor` acusa as portas 80 e 443 como ocupadas. É esperado: o diagnóstico é de pré-voo.
+- O certificado da borda é reemitido pelo `task up:corp` quando falta, vem de outra CA ou vence em menos de 30 dias.
+- Contêineres na rede `payin-corp` chegam aos endereços corporativos pela borda. Para confiar no certificado, montam `~/.payin/ca/rootCA.pem` (por convenção, em `/etc/payin/ca.pem`).
+- Sem a CA no Windows, tudo funciona na distro, e o navegador do Windows mostra aviso de certificado.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
@@ -75,6 +104,9 @@ As versões ficam no [`mise.toml`](mise.toml) e a do mise em [`scripts/bootstrap
 | ✘ em uma porta | Outro programa escutando nela | Parar o programa indicado pelo PID |
 | ✘ `docker` | Docker Desktop parado ou sem integração | Abrir o Docker Desktop; *Settings → Resources → WSL integration* |
 | ✘ `memória total` | `.wslconfig` ausente ou menor | Ajustar o `.wslconfig` e `wsl --shutdown` |
+| `task up:corp`: ✘ `porta 80` ou `443` | Outro programa escutando | Parar o programa indicado pelo PID |
+| `task up:corp`: serviços não ficaram saudáveis | Contêiner com erro | `docker compose logs <serviço>`; depois `task down` |
+| Aviso de certificado no navegador do Windows | CA não confiada no Windows | `task ca:trust-windows` e aceitar a confirmação |
 
 ## Como o trabalho é feito
 

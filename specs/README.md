@@ -5,3 +5,4 @@ Comportamento vigente deste repositório. Specs entregues não mudam (*flow-forw
 | Feature | Etapas | Status | Relações |
 |---|---|---|---|
 | [001-workstation](001-workstation/spec.md) | F0.3, F0.4 | entregue (2026-12-21) | — |
+| [002-corp-edge](002-corp-edge/spec.md) | F1.1 | entregue (2026-12-21) | Usa `lib/ports.sh` extraído do `doctor.sh` da 001, sem mudar o comportamento |

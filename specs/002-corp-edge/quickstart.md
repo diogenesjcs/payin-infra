@@ -8,7 +8,7 @@ Comandos para validar cada cenário da [spec](spec.md). Rodar dentro da distro, 
 ```bash
 task secrets:init && task ca:init && task up:corp
 curl -sS -o /dev/null -w '%{http_code}\n' https://mail.localtest.me      # 200, sem -k
-curl -sS -o /dev/null -w '%{http_code}\n' http://mail.localtest.me       # 308
+curl -sS -o /dev/null -w '%{http_code}\n' http://mail.localtest.me       # 301 (o Traefik usa 301; a spec aceita 301 ou 308)
 # repasse por SNI: ver US3-1 abaixo
 git ls-files | grep -E '\.(pem|key)$|payin/secrets' || echo "nada versionado"
 ```
@@ -35,15 +35,15 @@ Entrada da pessoa: `task ca:trust-windows`, confirmar a janela do Windows e abri
 |---|---|---|
 | US2-1 subida | `time task up:corp; echo "exit=$?"` | `exit=0`; < 60 s com imagens baixadas (SC-004) |
 | US2-2 HTTPS | `curl -sS -o /dev/null -w '%{http_code}' https://mail.localtest.me` | `200` |
-| US2-3 redirecionamento | `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://mail.localtest.me` | `308 https://mail.localtest.me/` |
+| US2-3 redirecionamento | `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://mail.localtest.me` | `301 https://mail.localtest.me/` (spec: 301 ou 308) |
 | US2-4 Windows | `task ca:trust-windows`; abrir `https://mail.localtest.me` no navegador | Sem aviso de certificado |
-| US2-4 Windows (comando) | `curl.exe -sS -o NUL -w '%{http_code}' https://mail.localtest.me` | `200` (o `curl.exe` usa o repositório do Windows) |
+| US2-4 Windows (comando) | `curl.exe -sS --ssl-no-revoke -o NUL -w '%{http_code}' https://mail.localtest.me` | `200`. O `curl.exe` usa o repositório do Windows; `--ssl-no-revoke` porque certificados do mkcert não têm lista de revogação (navegadores não exigem) |
 | US2-5 down | `task down; docker compose ps -a -q \| wc -l; docker volume ls -q \| grep payin-corp` | `0` contêineres; volume `payin-corp_mailpit-data` existe; portas 80 e 443 livres (`task doctor` volta a passar) |
 | US2-6 idempotência | `task up:corp; docker compose ps --format '{{.Name}} {{.CreatedAt}}' > /tmp/a; task up:corp; docker compose ps --format '{{.Name}} {{.CreatedAt}}' > /tmp/b; diff /tmp/a /tmp/b` | Sem diferença |
 | US2-7 de dentro da rede | `docker compose run --rm probe -sS -o /dev/null -w '%{http_code}' --cacert /etc/payin/ca.pem https://mail.localtest.me` | `200` |
 | US2-8 painel | `curl -sS https://edge.localtest.me/api/http/routers \| jq -r '.[].name'` | Lista as rotas `mail` e `edge` |
-| SMTP interno | `docker compose run --rm probe -sS --url smtp://mailpit:1025 --mail-from a@payin.test --mail-rcpt b@payin.test --upload-file /etc/hostname; curl -sS https://mail.localtest.me/api/v1/messages \| jq .total` | Total aumenta em 1 |
-| Porta SMTP não publicada | `docker compose port mailpit 1025` | Vazio |
+| SMTP interno | `printf 'Subject: teste\r\n\r\ncorpo\r\n' \| docker compose run --rm -T probe -sS --url smtp://mailpit:1025/payin.test --mail-from a@payin.test --mail-rcpt b@payin.test --upload-file -; curl -sS https://mail.localtest.me/api/v1/messages \| jq .total` | Total aumenta em 1 |
+| Porta SMTP não publicada | `docker compose port mailpit 1025` | Vazio ou `:0` |
 | Loopback (FR-016) | `docker compose ps --format '{{.Ports}}'` | Só `127.0.0.1:80` e `127.0.0.1:443` |
 
 ## História 3: repasse por SNI
@@ -69,6 +69,6 @@ openssl s_server -accept 127.0.0.1:8443 -cert /tmp/teste.crt -key /tmp/teste.key
 
 | Item | Comando | Esperado |
 |---|---|---|
-| SC-005 memória | `docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'` | Soma < 150 MB |
+| SC-005 memória | `for s in traefik mailpit; do docker compose exec -T $s sh -c 'grep '^rss ' /sys/fs/cgroup/memory/memory.stat'; done` | Soma do RSS < 150 MB. O `docker stats` também conta o cache de arquivos, que o kernel libera sob o limite |
 | SC-006 nada versionado | `git ls-files \| grep -E '\.(pem\|key)$'` | Vazio |
 | Sem valores na saída | `task secrets:init 2>&1 \| grep -F -f <(cat ~/.payin/secrets/*)` | Vazio |
