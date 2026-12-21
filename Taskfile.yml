@@ -17,3 +17,23 @@ tasks:
       DOCTOR_PORTS: "{{.PORTS}}"
     cmds:
       - ./scripts/doctor.sh
+
+  secrets:init:
+    desc: Cria os segredos do bootstrap em ~/.payin/secrets (nunca sobrescreve)
+    cmds:
+      - ./scripts/secrets-init.sh
+
+  ca:init:
+    desc: Cria a CA local em ~/.payin/ca e confia nela na distro (usa sudo)
+    cmds:
+      - ./scripts/ca.sh init
+
+  ca:trust-windows:
+    desc: Confia na CA local no Windows, usuário atual (pede confirmação na tela)
+    cmds:
+      - ./scripts/ca.sh trust-windows
+
+  ca:untrust-windows:
+    desc: Remove a CA local das raízes confiáveis do Windows (a CA continua)
+    cmds:
+      - ./scripts/ca.sh untrust-windows
