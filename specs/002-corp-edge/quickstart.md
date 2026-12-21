@@ -69,6 +69,6 @@ openssl s_server -accept 127.0.0.1:8443 -cert /tmp/teste.crt -key /tmp/teste.key
 
 | Item | Comando | Esperado |
 |---|---|---|
-| SC-005 memória | `for s in traefik mailpit; do docker compose exec -T $s sh -c 'grep ^rss /sys/fs/cgroup/memory/memory.stat'; done` | Soma do RSS < 150 MB. O `docker stats` também conta o cache de arquivos, que o kernel libera sob o limite |
+| SC-005 memória | `for s in traefik mailpit; do docker compose exec -T $s sh -c 'grep '^rss ' /sys/fs/cgroup/memory/memory.stat'; done` | Soma do RSS < 150 MB. O `docker stats` também conta o cache de arquivos, que o kernel libera sob o limite |
 | SC-006 nada versionado | `git ls-files \| grep -E '\.(pem\|key)$'` | Vazio |
 | Sem valores na saída | `task secrets:init 2>&1 \| grep -F -f <(cat ~/.payin/secrets/*)` | Vazio |
