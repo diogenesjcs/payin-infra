@@ -50,7 +50,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 - [X] T006 [US1] Em `scripts/bootstrap.sh`: `mise trust` do repositório e `mise install`, exportando `GITHUB_TOKEN` a partir de `gh auth token` só para esse processo quando houver token, sem gravar nem imprimir (FR-015, FR-016); mensagem clara em falha por limite da API do GitHub
 - [X] T007 [US1] Em `scripts/bootstrap.sh`: acrescentar `eval "$(mise activate bash)"` ao `~/.bashrc` uma única vez (FR-014)
 - [X] T008 [US1] Em `scripts/bootstrap.sh`: mesclar `{"env":{"DISABLE_AUTOUPDATER":"1"}}` em `~/.claude/settings.json` com `jq`, preservando as demais chaves e sem reescrever o arquivo quando o valor já estiver lá (FR-003, FR-014, research R4)
-- [ ] T009 [US1] Migração desta estação: depois de T006, remover as cópias manuais da F0.2 (`uv tool uninstall specify-cli`, binário nativo do Claude Code em `~/.local/bin/claude` e seus dados de versão, `uv`/`uvx` em `~/.local/bin`) e registrar o que foi removido no fechamento da issue F0.3 (plano, Migração)
+- [X] T009 [US1] Migração desta estação: depois de T006, remover as cópias manuais da F0.2 (`uv tool uninstall specify-cli`, binário nativo do Claude Code em `~/.local/bin/claude` e seus dados de versão, `uv`/`uvx` em `~/.local/bin`) e registrar o que foi removido no fechamento da issue F0.3 (plano, Migração)
 - [ ] T010 [US1] Rodar os cenários US1-1, US1-2 (duas execuções, medir o tempo da segunda), US1-3, SC-005 e atualização automática do quickstart e anotar os resultados para o fechamento da F0.3 (FR-005, SC-002)
 
 **Checkpoint**: verificação da issue F0.3 passa; F0.3 pode ser fechada
