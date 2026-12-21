@@ -62,10 +62,28 @@ activate_shell() {
   step "ativação do mise acrescentada ao ~/.bashrc (abra um shell novo ou rode: exec bash)"
 }
 
+# Desliga a atualização automática do Claude Code (FR-003, research R4).
+configure_claude() {
+  local f="$HOME/.claude/settings.json"
+  mkdir -p "$HOME/.claude"
+  [ -s "$f" ] || printf '{}\n' > "$f"
+  if [ "$(mise exec -- jq -r '.env.DISABLE_AUTOUPDATER // empty' "$f")" = "1" ]; then
+    step "atualização automática do Claude Code já desligada"
+    return
+  fi
+  local tmp
+  tmp="$(mktemp)"
+  mise exec -- jq '.env = ((.env // {}) + {"DISABLE_AUTOUPDATER": "1"})' "$f" > "$tmp"
+  cat "$tmp" > "$f"
+  rm -f "$tmp"
+  step "atualização automática do Claude Code desligada em ~/.claude/settings.json"
+}
+
 main() {
   install_mise
   install_tools
   activate_shell
+  configure_claude
   step "pronto"
 }
 
