@@ -1,0 +1,41 @@
+# Versões fixadas da estação (ADR-0036). Nada de "latest" nem faixas.
+# Atualizar = trocar a versão aqui na etapa Fn.0 e rodar `task tools`.
+min_version = "2026.12.14"
+
+[tools]
+# Orquestração e IaC (ADR-0028)
+task = "3.55.0"
+opentofu = "1.13.12"
+
+# Kubernetes local (ADR-0004, ADR-0008)
+kind = "0.33.0"
+kubectl = "1.38.0"
+helm = "4.3.3"
+k9s = "0.60.0"
+
+# TLS local (ADR-0010) e cofre (ADR-0013)
+mkcert = "1.4.4"
+openbao = "2.7.4"
+
+# Linguagens e build (ADR-0020, ADR-0022, ADR-0038)
+java = "temurin-25.0.5.1+2.0.LTS"
+go = "1.27.5"
+gradle = "9.9.4"
+
+# Carga (ADR-0025)
+k6 = "2.4.0"
+
+# Repositórios (ADR-0005, ADR-0035)
+github-cli = "2.108.0"
+glab = "1.140.0"
+
+# SDD (ADR-0034); uv faz o mise instalar o Spec Kit com `uv tool`
+uv = "0.14.0"
+"pipx:git+https://github.com/github/spec-kit.git" = "v1.5.1"
+claude = "2.1.353"
+
+# Utilitário dos scripts
+jq = "1.8.2"
+
+[settings]
+pipx.uvx = true
