@@ -35,7 +35,7 @@ openssl (da distro), Docker Desktop 28.5; sonda de teste `curlimages/curl` 8.24.
 **Constraints**: portas só em loopback; nenhum segredo ou chave no Git; tudo idempotente; confiança
 no Windows só com aprovação
 
-**Scale/Scope**: 2 serviços, 4 segredos, 1 certificado curinga, 9 endereços corporativos fixos
+**Scale/Scope**: 2 serviços, 4 segredos, 1 certificado curinga, 8 endereços corporativos fixos
 
 ## ADRs aplicáveis
 
