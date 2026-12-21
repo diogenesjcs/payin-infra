@@ -1,0 +1,19 @@
+# Orquestração da estação (ADR-0028). Lógica nos scripts; alvos finos.
+version: "3"
+
+vars:
+  # Portas reservadas do host: payin-architecture/docs/conventions.md §1
+  PORTS: "80 443 2222 6443 8443"
+
+tasks:
+  tools:
+    desc: Instala o mise fixado e todas as ferramentas do mise.toml (idempotente)
+    cmds:
+      - ./scripts/bootstrap.sh
+
+  doctor:
+    desc: Verifica se a estação está pronta (somente leitura)
+    env:
+      DOCTOR_PORTS: "{{.PORTS}}"
+    cmds:
+      - ./scripts/doctor.sh
