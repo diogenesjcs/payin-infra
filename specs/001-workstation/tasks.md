@@ -24,7 +24,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 
 **Purpose**: estrutura e utilitários comuns aos dois scripts
 
-- [ ] T001 Criar `scripts/lib/output.sh` com as funções `ok`, `fail`, `section` e `summary` no formato do contrato ([contracts/cli.md](contracts/cli.md#formato-da-saída)), com contagem de itens e de falhas
+- [X] T001 Criar `scripts/lib/output.sh` com as funções `ok`, `fail`, `section` e `summary` no formato do contrato ([contracts/cli.md](contracts/cli.md#formato-da-saída)), com contagem de itens e de falhas
 - [ ] T002 [P] Criar `Taskfile.yml` (versão 3) com os alvos `tools` e `doctor` chamando `scripts/bootstrap.sh` e `scripts/doctor.sh`, e a variável `PORTS: "80 443 2222 6443 8443"` com comentário apontando para as convenções §1 (data-model.md `Porta reservada.Porta`)
 
 ---
