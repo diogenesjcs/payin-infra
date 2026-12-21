@@ -38,8 +38,67 @@ check_config() {
   fi
 }
 
+# Binário que cada chave do mise.toml instala, quando difere da chave.
+bin_for() {
+  case "$1" in
+    opentofu) echo tofu ;;
+    openbao) echo bao ;;
+    github-cli) echo gh ;;
+    pipx:*spec-kit*) echo specify ;;
+    *) echo "$1" ;;
+  esac
+}
+
+label_for() {
+  case "$1" in
+    pipx:*spec-kit*) echo specify ;;
+    *) echo "$1" ;;
+  esac
+}
+
+check_versions() {
+  section "versões"
+  # Esperado: só o mise.toml versionado, sem sobreposições locais.
+  # Efetivo: o que o mise ativa de fato neste diretório.
+  local json expected
+  if ! have jq || ! json="$(mise ls --current --json 2>/dev/null)" \
+    || ! expected="$(MISE_IGNORED_CONFIG_PATHS="$REPO_ROOT/mise.local.toml:$REPO_ROOT/.mise.local.toml" \
+         mise ls --current --json 2>/dev/null)"; then
+    fail "versões" "não foi possível ler o mise (mise e jq instalados? rode task tools)"
+    return
+  fi
+  local key requested version installed bin label resolved expected_path
+  while IFS=$'\t' read -r key requested version installed; do
+    bin="$(bin_for "$key")"
+    label="$(label_for "$key")"
+    if [ "$installed" != "true" ] || [ "$version" != "$requested" ]; then
+      fail "$label" "encontrado=${version:-ausente} esperado=$requested (sobreposição local ou falta rodar task tools)"
+      continue
+    fi
+    resolved="$(command -v "$bin" 2>/dev/null || true)"
+    expected_path="$(mise which "$bin" 2>/dev/null || true)"
+    if [ -z "$resolved" ] || [ "$resolved" != "$expected_path" ]; then
+      fail "$label" "encontrado=${resolved:-fora do PATH} esperado=$expected_path (shell sem 'mise activate'?)"
+      continue
+    fi
+    ok "$label" "$version"
+  done < <(jq -rn --argjson e "$expected" --argjson a "$json" '$e | to_entries[]
+      | .key as $k | ($a[$k][0] // {}) as $v
+      | [$k, (.value[0].requested_version // ""), ($v.version // ""), (($v.installed // false) | tostring)] | @tsv')
+
+  # Spec Kit e Claude Code: confere também a versão que o binário informa (FR-006).
+  local want got
+  want="$(printf '%s' "$expected" | jq -r 'to_entries[] | select(.key|test("spec-kit")) | .value[0].requested_version' | sed 's/^v//')"
+  got="$(specify version 2>/dev/null | sed -n 's/.*CLI Version[[:space:]]*\([0-9][0-9.]*\).*/\1/p')"
+  if [ -n "$got" ] && [ "$got" = "$want" ]; then ok "specify (executado)" "$got"; else fail "specify (executado)" "encontrado=${got:-sem resposta} esperado=$want"; fi
+  want="$(printf '%s' "$expected" | jq -r '.claude[0].requested_version // empty')"
+  got="$(claude --version 2>/dev/null | awk '{print $1}')"
+  if [ -n "$got" ] && [ "$got" = "$want" ]; then ok "claude (executado)" "$got"; else fail "claude (executado)" "encontrado=${got:-sem resposta} esperado=$want"; fi
+}
+
 main() {
   check_config
+  check_versions
   summary
 }
 
