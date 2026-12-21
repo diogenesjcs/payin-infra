@@ -1,0 +1,37 @@
+# Configuração estática da borda do host (ADR-0037). Rotas em dynamic/ (provider de arquivo).
+# Spec: specs/002-corp-edge (research R4, R5, R11).
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+  # Só para o healthcheck do contêiner; não publicada no host.
+  ping:
+    address: ":8082"
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+# Painel somente leitura, servido pela rota edge.localtest.me (sem api.insecure).
+api:
+  dashboard: true
+
+ping:
+  entryPoint: ping
+
+log:
+  level: INFO
+
+accessLog: {}
