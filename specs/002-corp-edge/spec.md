@@ -115,6 +115,11 @@ o certificado recebido é o do servidor de teste, não o da borda.
 - **`~/.payin/secrets/` com permissão aberta**: a permissão volta para 700, com aviso.
 - **CA existente, mas não confiada na distro** (por exemplo, distro recriada com `~/.payin/`
   restaurado): `task ca:init` reinstala a confiança sem recriar a CA.
+- **Docker sem responder** no `task up:corp`: falha no pré-voo, dizendo que o Docker não
+  responde, sem tentar subir nada.
+- **Contêiner que não fica saudável** no tempo de espera: `task up:corp` termina com código
+  diferente de zero, mostra qual serviço falhou e deixa os contêineres no ar para diagnóstico;
+  `task down` limpa.
 - **`task up:corp` sem segredos ou sem CA**: falha antes de subir qualquer contêiner, dizendo qual
   comando rodar.
 - **Porta 80 ou 443 ocupada por outro processo**: `task up:corp` falha identificando a porta, sem
@@ -172,7 +177,8 @@ o certificado recebido é o do servidor de teste, não o da borda.
   ou uma das portas 80 e 443 estiver ocupada, dizendo o que fazer.
 - **FR-013**: `task up:corp`, `task secrets:init` e `task ca:init` MUST ser idempotentes.
 - **FR-014**: Nenhum segredo, chave privada ou certificado MUST ser versionado; `git ls-files` não
-  lista nada de `~/.payin/` nem arquivos `*.pem` ou `*.key`.
+  lista nada de `~/.payin/` nem arquivos `*.pem` ou `*.key`. As chaves privadas da CA e do
+  certificado da borda MUST ter permissão 600.
 - **FR-015**: A borda MUST mostrar seu painel, somente leitura, em `https://edge.localtest.me`.
 - **FR-016**: As portas do plano MUST ser publicadas só em loopback do host; nenhuma ferramenta do
   plano aceita conexões de outras máquinas da rede.
@@ -183,8 +189,8 @@ o certificado recebido é o do servidor de teste, não o da borda.
 
 - **Segredo do bootstrap**: nome (versionado), valor (só no disco da estação), etapa que o usa.
 - **CA local**: certificado raiz e chave; confiada na distro e, com aprovação, no Windows.
-- **Certificado da borda**: curinga `*.localtest.me`, emitido pela CA local, renovado pela borda
-  quando inválido.
+- **Certificado da borda**: curinga `*.localtest.me`, emitido pela CA local, reemitido pelo
+  `task up:corp` quando falta, foi emitido por outra CA ou vence em menos de 30 dias.
 - **Rota da borda**: endereço, destino e modo (TLS terminado na borda ou repassado por SNI).
 
 ## Success Criteria *(mandatory)*
@@ -214,5 +220,10 @@ o certificado recebido é o do servidor de teste, não o da borda.
   Chrome). Firefox fica fora do escopo.
 - Confiar a CA no Windows pode pedir uma confirmação na tela; essa é a entrada da pessoa listada
   no README.
+- A confiança da CA na distro não tem comando para desfazer: a distro é descartável (F0.1), e
+  recriá-la remove a confiança.
+- O Docker Desktop resolve `host.docker.internal` para o host dentro dos contêineres, inclusive
+  para portas escutando só em loopback (medido em 2026-12-21). É assim que a borda alcança o
+  `127.0.0.1:8443` do host.
 - Os endereços corporativos das fases F1 e F6 são conhecidos pelas convenções; um endereço novo
   exige uma rota nova na borda.
