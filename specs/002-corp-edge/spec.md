@@ -10,6 +10,14 @@
 
 **Input**: User description: "Segredos locais, CA local e borda do host do plano corporativo: HTTPS válido em `*.localtest.me` no Windows e no WSL, com a borda pronta para os dois planos"
 
+## Clarifications
+
+### Session 2026-12-21
+
+- Q: Os contêineres do plano devem alcançar os endereços corporativos pela borda já nesta feature? → A: Sim, nesta feature; as etapas seguintes só usam.
+- Q: Um endereço corporativo das convenções ainda sem serviço deve dar erro na borda ou ir para o cluster? → A: Erro da borda; a lista de endereços corporativos é fixa e nunca vaza para o cluster.
+- Q: O painel da borda deve ficar acessível? → A: Sim, somente leitura, em `edge.localtest.me`, registrado nas convenções.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Segredos e CA locais criados com um comando cada (Priority: P1)
@@ -68,6 +76,10 @@ endereço no navegador do Windows; `task down` e conferir que nada do plano cont
    continua rodando, as portas 80 e 443 ficam livres e os volumes do plano continuam existindo.
 6. **Given** o plano no ar, **When** a pessoa roda `task up:corp` de novo, **Then** o comando
    termina com código 0 sem recriar o que já está rodando com a mesma configuração.
+7. **Given** o plano no ar, **When** um contêiner ligado à rede do plano faz
+   `curl https://mail.localtest.me`, **Then** a resposta é `200`, sem `-k`.
+8. **Given** o plano no ar, **When** a pessoa abre `https://edge.localtest.me`, **Then** vê o
+   painel da borda, somente leitura, com as rotas configuradas.
 
 ---
 
@@ -110,7 +122,10 @@ o certificado recebido é o do servidor de teste, não o da borda.
 - **Certificado da borda perto de vencer ou emitido por outra CA**: `task up:corp` emite um novo
   com a CA local antes de subir.
 - **Endereço corporativo planejado mas ainda sem serviço** (por exemplo, `gitlab.localtest.me`
-  antes da F1.2): a borda responde com erro HTTP próprio, sem repassar ao cluster.
+  antes da F1.2, `sonar.localtest.me` até a F6): a borda termina o TLS com o certificado da CA
+  local e responde com erro HTTP (404 ou 503), sem repassar ao cluster.
+- **Acesso a partir de outra máquina da rede local**: recusado, porque a borda só escuta em
+  loopback.
 - **Contêiner do plano chamando outra ferramenta pelo endereço público** (por exemplo, um serviço
   enviando requisição para `https://sso.localtest.me` nas etapas seguintes): dentro de um
   contêiner, `*.localtest.me` resolveria para o próprio contêiner. Os contêineres do plano MUST
@@ -146,18 +161,22 @@ o certificado recebido é o do servidor de teste, não o da borda.
   [convenções §1](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/conventions.md#1-endereços-e-portas)
   com um certificado `*.localtest.me` emitido pela CA local.
 - **FR-008**: A borda MUST repassar por SNI, sem terminar o TLS, qualquer outro `*.localtest.me`
-  para `127.0.0.1:8443`.
+  para `127.0.0.1:8443`. A lista de endereços corporativos é fixa (convenções §1, incluindo os
+  ainda sem serviço), e um endereço dela nunca é repassado ao cluster.
 - **FR-009**: O Mailpit MUST responder em `https://mail.localtest.me` e receber e-mails dos
   contêineres do plano por SMTP dentro da rede do plano, sem porta SMTP publicada no host.
-- **FR-010**: Os contêineres do plano MUST alcançar os endereços corporativos pela borda, com o
-  certificado aceito.
+- **FR-010**: Os contêineres ligados à rede do plano MUST alcançar os endereços corporativos pela
+  borda, com o certificado aceito, sem configuração própria além de entrar na rede e montar a CA.
 - **FR-011**: `task down` MUST parar e remover os contêineres do plano preservando os volumes.
 - **FR-012**: `task up:corp` MUST falhar antes de subir contêineres quando faltar um segredo, a CA
   ou uma das portas 80 e 443 estiver ocupada, dizendo o que fazer.
 - **FR-013**: `task up:corp`, `task secrets:init` e `task ca:init` MUST ser idempotentes.
 - **FR-014**: Nenhum segredo, chave privada ou certificado MUST ser versionado; `git ls-files` não
   lista nada de `~/.payin/` nem arquivos `*.pem` ou `*.key`.
-- **FR-015**: O README MUST listar a ordem dos comandos da etapa e as entradas da pessoa (aprovar a
+- **FR-015**: A borda MUST mostrar seu painel, somente leitura, em `https://edge.localtest.me`.
+- **FR-016**: As portas do plano MUST ser publicadas só em loopback do host; nenhuma ferramenta do
+  plano aceita conexões de outras máquinas da rede.
+- **FR-017**: O README MUST listar a ordem dos comandos da etapa e as entradas da pessoa (aprovar a
   confiança no Windows).
 
 ### Key Entities
