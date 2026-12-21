@@ -96,9 +96,25 @@ check_versions() {
   if [ -n "$got" ] && [ "$got" = "$want" ]; then ok "claude (executado)" "$got"; else fail "claude (executado)" "encontrado=${got:-sem resposta} esperado=$want"; fi
 }
 
+check_memory() {
+  section "memória"
+  local min=23 req="${DOCTOR_MIN_MEM_GB:-}"
+  # Só endurece (FR-017): vale o maior entre 23 e o valor pedido.
+  if [[ "$req" =~ ^[0-9]+$ ]] && [ "$req" -gt "$min" ]; then min="$req"; fi
+  local kb gib
+  kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+  gib="$(awk -v kb="$kb" 'BEGIN {printf "%.1f", kb / 1048576}')"
+  if awk -v g="$gib" -v m="$min" 'BEGIN {exit !(g >= m)}'; then
+    ok "memória total" "$gib GiB (mínimo $min, sem swap)"
+  else
+    fail "memória total" "encontrado=$gib GiB esperado=>= $min GiB"
+  fi
+}
+
 main() {
   check_config
   check_versions
+  check_memory
   summary
 }
 
