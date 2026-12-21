@@ -1,0 +1,6 @@
+# Índice de features
+
+Comportamento vigente deste repositório. Specs entregues não mudam (*flow-forward*): uma mudança gera feature nova com `Substitui:` ou `Estende:`, e esta tabela é atualizada no mesmo commit.
+
+| Feature | Etapas | Status | Relações |
+|---|---|---|---|
