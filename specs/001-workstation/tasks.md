@@ -46,7 +46,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 
 **Independent Test**: cenários US1-1, US1-2, US1-3, SC-005 e atualização automática do [quickstart](quickstart.md#história-1-instalar-com-um-comando)
 
-- [ ] T005 [US1] Criar `scripts/bootstrap.sh`: `set -euo pipefail`; `MISE_VERSION` fixado no script (data-model.md `Ferramenta fixada.versão` do mise); instala o mise pelo instalador oficial só se faltar ou divergir; sem `sudo` (FR-004)
+- [X] T005 [US1] Criar `scripts/bootstrap.sh`: `set -euo pipefail`; `MISE_VERSION` fixado no script (data-model.md `Ferramenta fixada.versão` do mise); instala o mise pelo instalador oficial só se faltar ou divergir; sem `sudo` (FR-004)
 - [ ] T006 [US1] Em `scripts/bootstrap.sh`: `mise trust` do repositório e `mise install`, exportando `GITHUB_TOKEN` a partir de `gh auth token` só para esse processo quando houver token, sem gravar nem imprimir (FR-015, FR-016); mensagem clara em falha por limite da API do GitHub
 - [ ] T007 [US1] Em `scripts/bootstrap.sh`: acrescentar `eval "$(mise activate bash)"` ao `~/.bashrc` uma única vez (FR-014)
 - [ ] T008 [US1] Em `scripts/bootstrap.sh`: mesclar `{"env":{"DISABLE_AUTOUPDATER":"1"}}` em `~/.claude/settings.json` com `jq`, preservando as demais chaves e sem reescrever o arquivo quando o valor já estiver lá (FR-003, FR-014, research R4)
