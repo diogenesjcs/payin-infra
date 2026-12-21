@@ -78,7 +78,7 @@ As versões ficam no [`mise.toml`](mise.toml) e a do mise em [`scripts/bootstrap
 
 ## Como o trabalho é feito
 
-Cada etapa do roadmap é uma feature do [GitHub Spec Kit](https://github.github.com/spec-kit/) em `specs/NNN-*`. Os princípios estão na [constituição](.specify/memory/constitution.md), e o índice do comportamento vigente em [`specs/README.md`](specs/README.md).
+Cada bloco do roadmap é uma feature do [GitHub Spec Kit](https://github.github.com/spec-kit/) em `specs/NNN-*`. Os princípios estão na [constituição](.specify/memory/constitution.md), e o índice do comportamento vigente em [`specs/README.md`](specs/README.md).
 
 ## Segredos
 

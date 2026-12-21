@@ -29,7 +29,7 @@ As regras do `AGENTS.md` da arquitetura valem aqui integralmente. Em resumo:
 
 ## Protocolo de sessão
 
-O progresso fica nas issues e milestones de `payin-architecture` no GitHub até a etapa F1.8; depois, no GitLab (troque `gh` por `glab`).
+O progresso fica nas issues e milestones de `payin-architecture` no GitHub, em todas as fases ([ADR-0039](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/adr/0039-roadmap-condensado-e-sdd-por-bloco.md)). Este repositório também fica no GitHub.
 
 ```bash
 gh api repos/diogenesjcs/payin-architecture/milestones --jq '.[] | select(.state=="open") | "\(.title)  aberto=\(.open_issues)"'
@@ -37,7 +37,7 @@ gh issue list --repo diogenesjcs/payin-architecture --state open --label tipo:et
 gh issue view <n> --repo diogenesjcs/payin-architecture --comments
 ```
 
-Siga o protocolo completo (começar, durante, terminar) do `AGENTS.md` da arquitetura. Cada etapa é uma feature `specs/NNN-*` neste repositório.
+Siga o protocolo completo (começar, durante, terminar) do `AGENTS.md` da arquitetura. Cada bloco (issue `tipo:etapa`) é uma feature `specs/NNN-*` neste repositório, com spec, plano, checklist e tarefas num único PR de revisão.
 
 ## Ambiente
 
