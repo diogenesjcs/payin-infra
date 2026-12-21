@@ -33,7 +33,7 @@ comandos (plano: sem framework de teste novo). Cada história termina com a exec
 
 **Purpose**: o arquivo de versões, base de todas as histórias
 
-- [ ] T003 Criar `mise.toml` com as versões exatas de [research.md §R1](research.md#r1-versões-fixadas) (data-model.md `Ferramenta fixada.chave` e `Ferramenta fixada.versão`), incluindo `jq`, `uv`, Spec Kit pelo backend `pipx` com tag `v1.5.1`, e Claude Code; `min_version` do mise igual à fixada (FR-001, FR-002)
+- [X] T003 Criar `mise.toml` com as versões exatas de [research.md §R1](research.md#r1-versões-fixadas) (data-model.md `Ferramenta fixada.chave` e `Ferramenta fixada.versão`), incluindo `jq`, `uv`, Spec Kit pelo backend `pipx` com tag `v1.5.1`, e Claude Code; `min_version` do mise igual à fixada (FR-001, FR-002)
 - [ ] T004 Confirmar e fixar a versão estável do `jq` no `mise.toml` com `mise latest jq`, e registrar em research.md §R1 (FR-001)
 
 **Checkpoint**: `mise.toml` sem `latest`, faixa ou valor vazio (SC-005)
