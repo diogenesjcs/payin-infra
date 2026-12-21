@@ -8,58 +8,60 @@
 **Review Ownership**: This checklist is a reviewer-owned requirements-quality review artifact. Mark an item `[x]` only when the reviewer determines the requirements-quality criterion is satisfied.
 **Marker Semantics**: `[x]` means the criterion has been reviewed and satisfied for requirements quality. It does not mean implementation work is complete.
 
+**Marcação**: itens marcados pelo agente por instrução explícita do usuário em 2026-12-21.
+
 **Profundidade**: padrão · **Público**: revisor do PR · **Foco**: operação
 
 ## Recriação do zero
 
-- [ ] CHK001 O ponto de partida da distro limpa está definido com precisão (imagem, usuário comum, integração do Docker já ligada) e é o mesmo na spec e no quickstart? [Clarity, Spec §US3, Quickstart §História 3]
-- [ ] CHK002 Todas as entradas que só a pessoa fornece estão enumeradas num único lugar, para que SC-001 possa ser verificado? [Completeness, Spec §FR-013, §SC-001]
-- [ ] CHK003 O requisito diz como o primeiro executável é obtido numa distro sem `task` nem mise, sem depender de passo fora do README? [Completeness, Spec §Edge Cases, Plan §Summary]
-- [ ] CHK004 A remoção da distro temporária e a garantia de que a distro principal não muda estão especificadas como critério verificável? [Measurability, Spec §US3-2]
+- [x] CHK001 O ponto de partida da distro limpa está definido com precisão (imagem, usuário comum, integração do Docker já ligada) e é o mesmo na spec e no quickstart? [Clarity, Spec §US3, Quickstart §História 3]
+- [x] CHK002 Todas as entradas que só a pessoa fornece estão enumeradas num único lugar, para que SC-001 possa ser verificado? [Completeness, Spec §FR-013, §SC-001]
+- [x] CHK003 O requisito diz como o primeiro executável é obtido numa distro sem `task` nem mise, sem depender de passo fora do README? [Completeness, Spec §Edge Cases, Plan §Summary]
+- [x] CHK004 A remoção da distro temporária e a garantia de que a distro principal não muda estão especificadas como critério verificável? [Measurability, Spec §US3-2]
 
 ## Idempotência e recuperação
 
-- [ ] CHK005 "Nada é baixado nem alterado" na segunda execução é definido de forma objetiva (arquivos do repositório, `~/.bashrc`, `~/.claude/settings.json`, diretório do mise)? [Clarity, Spec §FR-005, §US1-2]
-- [ ] CHK006 Os requisitos de retomada após download interrompido dizem o que conta como "ferramenta pela metade" e como é detectada? [Clarity, Spec §Edge Cases]
-- [ ] CHK007 Está definido o comportamento quando uma versão é removida do arquivo de versões (desinstalar ou só deixar de usar)? [Gap]
-- [ ] CHK008 Está definido o que acontece quando a troca de versão (US1-3) falha no meio: a versão anterior continua ativa? [Coverage, Exception Flow, Spec §US1-3]
-- [ ] CHK009 As alterações em arquivos do usuário fora do repositório (`~/.bashrc`, `~/.claude/settings.json`) estão previstas na spec, e não só no plano? [Consistency, Gap, Plan §Research R2/R4]
+- [x] CHK005 "Nada é baixado nem alterado" na segunda execução é definido de forma objetiva (arquivos do repositório, `~/.bashrc`, `~/.claude/settings.json`, diretório do mise)? [Clarity, Spec §FR-005, §US1-2]
+- [x] CHK006 Os requisitos de retomada após download interrompido dizem o que conta como "ferramenta pela metade" e como é detectada? [Clarity, Spec §Edge Cases]
+- [x] CHK007 Está definido o comportamento quando uma versão é removida do arquivo de versões (desinstalar ou só deixar de usar)? [Gap]
+- [x] CHK008 Está definido o que acontece quando a troca de versão (US1-3) falha no meio: a versão anterior continua ativa? [Coverage, Exception Flow, Spec §US1-3]
+- [x] CHK009 As alterações em arquivos do usuário fora do repositório (`~/.bashrc`, `~/.claude/settings.json`) estão previstas na spec, e não só no plano? [Consistency, Gap, Plan §Research R2/R4]
 
 ## Versões
 
-- [ ] CHK010 A versão do próprio gerenciador de versões está coberta pelos requisitos de fixação e de diagnóstico? [Coverage, Spec §FR-001, §FR-006, Data Model §Ferramenta fixada]
-- [ ] CHK011 "Versão efetivamente executada" está definida sem ambiguidade para ferramentas cujo binário tem nome diferente da chave (OpenTofu, OpenBao, cliente do GitHub)? [Clarity, Spec §FR-006, Data Model]
-- [ ] CHK012 A regra de que o Claude Code não se atualiza sozinho é verificável por comando e coerente com a ADR-0036? [Measurability, Spec §FR-003, Clarifications]
-- [ ] CHK013 A migração das cópias instaladas à mão na F0.2 está nos requisitos, ou é tratada só como tarefa de implementação desta estação? [Consistency, Plan §Migração]
-- [ ] CHK014 A lista de ferramentas é a mesma na spec, no plano e na issue F0.3 (inclusive cliente do GitHub, uv e jq)? [Consistency, Spec §FR-002, Research §R1]
+- [x] CHK010 A versão do próprio gerenciador de versões está coberta pelos requisitos de fixação e de diagnóstico? [Coverage, Spec §FR-001, §FR-006, Data Model §Ferramenta fixada]
+- [x] CHK011 "Versão efetivamente executada" está definida sem ambiguidade para ferramentas cujo binário tem nome diferente da chave (OpenTofu, OpenBao, cliente do GitHub)? [Clarity, Spec §FR-006, Data Model]
+- [x] CHK012 A regra de que o Claude Code não se atualiza sozinho é verificável por comando e coerente com a ADR-0036? [Measurability, Spec §FR-003, Clarifications]
+- [x] CHK013 A migração das cópias instaladas à mão na F0.2 está nos requisitos, ou é tratada só como tarefa de implementação desta estação? [Consistency, Plan §Migração]
+- [x] CHK014 A lista de ferramentas é a mesma na spec, no plano e na issue F0.3 (inclusive cliente do GitHub, uv e jq)? [Consistency, Spec §FR-002, Research §R1]
 
 ## Dependências externas
 
-- [ ] CHK015 Os requisitos tratam o limite de requisições anônimas da API do GitHub, usada para baixar várias ferramentas, numa instalação do zero? [Gap, Dependency]
-- [ ] CHK016 O comportamento sem rede é especificado também para `task doctor` (que não deveria precisar de rede)? [Coverage, Spec §FR-012]
-- [ ] CHK017 A dependência do interop do WSL para verificar portas no Windows está declarada como premissa, com o comportamento quando ele está desligado? [Assumption, Gap, Spec §FR-008]
+- [x] CHK015 Os requisitos tratam o limite de requisições anônimas da API do GitHub, usada para baixar várias ferramentas, numa instalação do zero? [Gap, Dependency]
+- [x] CHK016 O comportamento sem rede é especificado também para `task doctor` (que não deveria precisar de rede)? [Coverage, Spec §FR-012]
+- [x] CHK017 A dependência do interop do WSL para verificar portas no Windows está declarada como premissa, com o comportamento quando ele está desligado? [Assumption, Gap, Spec §FR-008]
 
 ## Portas
 
-- [ ] CHK018 A lista de portas tem uma única fonte (as convenções) e está igual na spec, no modelo de dados e no contrato? [Consistency, Spec §FR-008, Data Model §Porta reservada]
-- [ ] CHK019 "Porta ocupada" está definida quanto ao endereço (qualquer interface, só `127.0.0.1`, IPv6)? [Clarity, Spec §FR-008]
-- [ ] CHK020 Está documentado que portas ocupadas pela própria plataforma falham nesta feature e que uma feature futura estende o diagnóstico? [Completeness, Spec §Clarifications, §Edge Cases]
+- [x] CHK018 A lista de portas tem uma única fonte (as convenções) e está igual na spec, no modelo de dados e no contrato? [Consistency, Spec §FR-008, Data Model §Porta reservada]
+- [x] CHK019 "Porta ocupada" está definida quanto ao endereço (qualquer interface, só `127.0.0.1`, IPv6)? [Clarity, Spec §FR-008]
+- [x] CHK020 Está documentado que portas ocupadas pela própria plataforma falham nesta feature e que uma feature futura estende o diagnóstico? [Completeness, Spec §Clarifications, §Edge Cases]
 
 ## Segredos e privilégios
 
-- [ ] CHK021 Os requisitos garantem que nenhum token (por exemplo, do cliente do GitHub) é gravado no repositório ou impresso na saída do diagnóstico? [Gap, Constituição §III]
-- [ ] CHK022 "Sem privilégio de administrador" está definido para todos os alvos, inclusive o diagnóstico e o bootstrap? [Clarity, Spec §FR-004]
+- [x] CHK021 Os requisitos garantem que nenhum token (por exemplo, do cliente do GitHub) é gravado no repositório ou impresso na saída do diagnóstico? [Gap, Constituição §III]
+- [x] CHK022 "Sem privilégio de administrador" está definido para todos os alvos, inclusive o diagnóstico e o bootstrap? [Clarity, Spec §FR-004]
 
 ## Recursos
 
-- [ ] CHK023 O consumo de disco esperado está nos requisitos ou premissas, e não só no plano? [Gap, Plan §Consumo de recursos]
-- [ ] CHK024 O limite de 23 GB de memória é coerente com o `.wslconfig` de 24 GB e diz se considera ou não o swap? [Clarity, Spec §FR-007]
-- [ ] CHK025 Os tempos de SC-002 e SC-003 dizem em que condição são medidos (estação pronta, rede disponível, cache do mise cheio)? [Measurability, Spec §SC-002, §SC-003]
+- [x] CHK023 O consumo de disco esperado está nos requisitos ou premissas, e não só no plano? [Gap, Plan §Consumo de recursos]
+- [x] CHK024 O limite de 23 GB de memória é coerente com o `.wslconfig` de 24 GB e diz se considera ou não o swap? [Clarity, Spec §FR-007]
+- [x] CHK025 Os tempos de SC-002 e SC-003 dizem em que condição são medidos (estação pronta, rede disponível, cache do mise cheio)? [Measurability, Spec §SC-002, §SC-003]
 
 ## Diagnóstico
 
-- [ ] CHK026 O formato de saída (✔/✘, encontrado e esperado, resumo) está especificado de forma que um agente possa interpretá-lo sem ambiguidade? [Clarity, Spec §FR-010, Contracts §cli.md]
-- [ ] CHK027 Está definido se as variáveis de teste do diagnóstico (`DOCTOR_MIN_MEM_GB`, `DOCTOR_EXTRA_PORTS`) podem apenas endurecer as verificações, nunca relaxá-las? [Gap, Research §R8]
+- [x] CHK026 O formato de saída (✔/✘, encontrado e esperado, resumo) está especificado de forma que um agente possa interpretá-lo sem ambiguidade? [Clarity, Spec §FR-010, Contracts §cli.md]
+- [x] CHK027 Está definido se as variáveis de teste do diagnóstico (`DOCTOR_MIN_MEM_GB`, `DOCTOR_EXTRA_PORTS`) podem apenas endurecer as verificações, nunca relaxá-las? [Gap, Research §R8]
 
 ## Notes
 
