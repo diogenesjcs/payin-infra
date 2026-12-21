@@ -18,3 +18,29 @@ http:
       loadBalancer:
         servers:
           - url: http://mailpit:8025
+
+# Repasse por SNI (FR-008, research R5 e R6): qualquer outro *.localtest.me vai para o gateway
+# do kind sem abrir o TLS. A lista de exclusão é a mesma de x-corp-hosts no compose.yaml.
+tcp:
+  routers:
+    cluster:
+      entryPoints: [websecure]
+      rule: >-
+        HostSNIRegexp(`^.+\.localtest\.me$`)
+        && !HostSNI(`gitlab.localtest.me`)
+        && !HostSNI(`registry.localtest.me`)
+        && !HostSNI(`sso.localtest.me`)
+        && !HostSNI(`vault.localtest.me`)
+        && !HostSNI(`mail.localtest.me`)
+        && !HostSNI(`edge.localtest.me`)
+        && !HostSNI(`sonar.localtest.me`)
+        && !HostSNI(`pact.localtest.me`)
+      service: cluster
+      tls:
+        passthrough: true
+
+  services:
+    cluster:
+      loadBalancer:
+        servers:
+          - address: host.docker.internal:8443
