@@ -1,0 +1,26 @@
+# Plano corporativo (ADR-0003, ADR-0037), operado por `task up:corp`.
+# Versões fixadas com tag e digest (ADR-0036), escolhidas na etapa F1.0.
+# Cada serviço entra na sua etapa da F1 e herda a imagem daqui: `<<: *img-traefik`.
+name: payin-corp
+
+x-images:
+  # Borda do host (ADR-0037) — F1.1
+  traefik: &img-traefik
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+  # SMTP de teste (ADR-0003) — F1.1
+  mailpit: &img-mailpit
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+  # SCM, registry e packages (ADR-0005) — F1.2
+  gitlab: &img-gitlab
+    image: gitlab/gitlab-ce:19.7.0-ce.0@sha256:ee679d1bf127f7494bf39b8028193b4fab2dc71705856c19fc6f78ef94fc3716
+  # Identidade (ADR-0011) — F1.3
+  keycloak: &img-keycloak
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
+  # Banco do Keycloak — F1.3. Major 18: a versão testada pelo Keycloak 26.8 (postgresql.version no pom).
+  keycloak-db: &img-keycloak-db
+    image: postgres:18.7-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+  # Cofre (ADR-0013) — F1.4. Mesma versão do CLI no mise.toml.
+  openbao: &img-openbao
+    image: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+
+services: {}
