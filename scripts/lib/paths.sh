@@ -15,5 +15,5 @@ export CAROOT="$CA_DIR"
 
 # Nomes de config/secrets.list, sem comentários nem linhas vazias.
 secret_names() {
-  grep -vE '^[[:space:]]*(#|$)' "$SECRETS_LIST" | tr -d '[:space:]\r' | grep -v '^$'
+  grep -vE '^[[:space:]]*(#|$)' "$SECRETS_LIST" | tr -d ' \t\r' | grep -v '^$'
 }
