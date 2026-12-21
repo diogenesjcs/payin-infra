@@ -46,6 +46,9 @@ limpa.
 3. Garante `eval "$(mise activate bash)"` no `~/.bashrc`, uma única vez.
 4. Aplica as configurações de ferramentas (R4).
 
+Se `gh auth token` devolver um token, o script o exporta como `GITHUB_TOKEN` só para o processo
+do `mise install` (FR-015). O token não vai para arquivo nem para a saída.
+
 `task tools` apenas chama esse script. O README manda rodar o script na primeira vez e
 `task tools` depois.
 
@@ -116,7 +119,7 @@ máquina:
 
 | Variável | Efeito |
 |---|---|
-| `DOCTOR_MIN_MEM_GB` | Exige outra memória mínima (ex.: 999 força ✘) |
+| `DOCTOR_MIN_MEM_GB` | Exige mais memória (ex.: 999 força ✘); valores abaixo de 23 são ignorados (FR-017) |
 | `DOCTOR_EXTRA_PORTS` | Acrescenta portas à verificação (ex.: uma porta aberta de propósito) |
 | `DOCKER_HOST` | Aponta para um socket inexistente e simula Docker fora do ar |
 

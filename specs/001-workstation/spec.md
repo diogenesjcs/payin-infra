@@ -109,6 +109,13 @@ passos manuais".
   ocupada. Nesta feature o diagnóstico é de pré-voo; uma feature futura o estende para reconhecer
   componentes da plataforma.
 - **Docker acessível, mas sem permissão** do usuário: conta como falha do item Docker.
+- **Limite de requisições anônimas do GitHub** numa instalação do zero: com o cliente do GitHub
+  autenticado, a instalação usa o token dele; sem token, a falha por limite aparece com mensagem
+  que diz como resolver.
+- **Interop do WSL desligado**: o item de portas do Windows aparece com ✘ e o motivo, sem
+  interromper os demais.
+- **Ferramenta removida do arquivo de versões**: deixa de ser verificada e de estar ativa; a cópia
+  baixada pode ficar no disco.
 - **Ferramenta que se atualiza sozinha** (Claude Code): se a versão em execução mudar fora do
   repositório, `task doctor` falha no item, e `task tools` restaura a versão fixada.
 
@@ -132,11 +139,12 @@ passos manuais".
   sem baixar nem alterar nada.
 - **FR-006**: `task doctor` MUST comparar a versão efetivamente executada de cada ferramenta com a
   fixada, incluindo as ferramentas de SDD (FR-003).
-- **FR-007**: `task doctor` MUST verificar que a memória total visível na distro é de pelo menos
-  23 GB.
+- **FR-007**: `task doctor` MUST verificar que a memória total visível na distro, sem contar o
+  swap, é de pelo menos 23 GiB (o `.wslconfig` de 24 GB aparece como pouco mais de 23 GiB).
 - **FR-008**: `task doctor` MUST verificar que as portas reservadas nas
   [convenções](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/conventions.md)
-  (80, 443, 2222, 6443 e 8443) estão livres, no host Windows e na distro.
+  (80, 443, 2222, 6443 e 8443) estão livres, no host Windows e na distro. Ocupada significa
+  qualquer processo escutando na porta, em qualquer endereço local, IPv4 ou IPv6.
 - **FR-009**: `task doctor` MUST verificar que o Docker responde de dentro da distro para o usuário
   atual.
 - **FR-010**: `task doctor` MUST mostrar um item por verificação, com ✔ ou ✘, e no caso de ✘ o valor
@@ -146,6 +154,15 @@ passos manuais".
 - **FR-012**: `task doctor` MUST ser somente leitura: não instala, não altera e não para nada.
 - **FR-013**: O README MUST conter o passo a passo completo de uma distro limpa até `task doctor`
   passando, listando as entradas que só a pessoa fornece (login no `gh`, por exemplo).
+- **FR-014**: Fora do repositório e dos diretórios do gerenciador de versões, `task tools` MUST
+  alterar só duas coisas: uma linha de ativação no `~/.bashrc` e a chave que desliga a atualização
+  automática nas configurações do Claude Code, preservando o resto do arquivo.
+- **FR-015**: A instalação MUST usar o token do cliente do GitHub, quando existir, para baixar
+  ferramentas, sem gravá-lo em arquivo nem mostrá-lo na saída.
+- **FR-016**: Nenhum token ou credencial MUST aparecer no repositório nem na saída de
+  `task tools` e `task doctor`.
+- **FR-017**: Parâmetros de teste do diagnóstico MUST apenas endurecer as verificações
+  (mais memória exigida, mais portas), nunca relaxá-las.
 
 ### Key Entities
 
@@ -160,8 +177,9 @@ passos manuais".
 - **SC-001**: Numa distro limpa, seguir o README até `task doctor` passando exige no máximo as
   entradas listadas no próprio README e nenhum outro passo.
 - **SC-002**: A segunda execução seguida de `task tools` termina em menos de 30 segundos e não
-  altera nenhuma versão.
-- **SC-003**: `task doctor` termina em menos de 30 segundos numa estação pronta.
+  altera nenhuma versão, medida numa estação em que a primeira execução terminou com sucesso.
+- **SC-003**: `task doctor` termina em menos de 30 segundos numa estação pronta, sem depender de
+  rede.
 - **SC-004**: Cada uma das falhas provocadas nos cenários da história 2 é detectada: 100% dos itens
   quebrados aparecem com ✘, e nenhum item saudável aparece com ✘.
 - **SC-005**: Nenhuma versão no arquivo de versões é `latest`, faixa ou vazia.
@@ -177,5 +195,11 @@ passos manuais".
   da issue, conforme a ADR-0036.
 - A distro temporária do teste da história 3 é criada e removida pela pessoa operadora, com
   aprovação, e não por um alvo do repositório.
+- O interop do WSL com o Windows está ligado (padrão), porque as portas do Windows são lidas por
+  ele.
+- A instalação completa precisa de cerca de 5 GB livres na distro; o consumo esperado é de 3 a
+  4 GB.
+- As cópias de Spec Kit, Claude Code e uv instaladas à mão na F0.2 são removidas uma única vez
+  nesta estação; FR-006 garante que qualquer sobra seja detectada.
 - Memória e portas são verificadas contra os valores das convenções; mudanças nelas entram por
   feature nova que estende esta.

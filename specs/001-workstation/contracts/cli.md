@@ -19,8 +19,8 @@ Interface que pessoas, agentes e o CI podem usar. Mudanças incompatíveis exige
 
 | Aspecto | Contrato |
 |---|---|
-| Entrada | Nenhum argumento. Variáveis opcionais: `DOCTOR_MIN_MEM_GB` (padrão 23), `DOCTOR_EXTRA_PORTS` (lista separada por espaço) |
-| Efeitos | Nenhum (somente leitura) |
+| Entrada | Nenhum argumento. Variáveis opcionais: `DOCTOR_MIN_MEM_GB` (padrão 23; vale o maior entre 23 e o valor), `DOCTOR_EXTRA_PORTS` (portas acrescentadas à lista, separadas por espaço) |
+| Efeitos | Nenhum (somente leitura); não usa rede; nunca imprime tokens |
 | Ordem | `config` → `versões` → `memória` → `portas` → `docker` |
 | Continuidade | Todos os itens rodam, mesmo depois de um ✘ |
 | Código | 0 se nenhum ✘; 1 caso contrário |
