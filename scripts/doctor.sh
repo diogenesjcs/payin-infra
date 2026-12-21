@@ -145,11 +145,26 @@ check_ports() {
   done
 }
 
+check_docker() {
+  section "docker"
+  local out
+  if ! have docker; then
+    fail "docker" "comando docker ausente (integração do Docker Desktop ligada para esta distro?)"
+    return
+  fi
+  if out="$(timeout 10 docker info --format '{{.ServerVersion}}' 2>&1)" && [ -n "$out" ]; then
+    ok "docker" "$out"
+  else
+    fail "docker" "sem resposta: $(grep -m1 . <<<"$out")"
+  fi
+}
+
 main() {
   check_config
   check_versions
   check_memory
   check_ports
+  check_docker
   summary
 }
 
