@@ -140,10 +140,18 @@ connect_planes() {
   fi
 }
 
+# Auth Kubernetes do OpenBao com a CA do cluster atual (research R6).
+vault_auth() {
+  "$REPO_ROOT/scripts/tofu.sh" apply cluster | grep -E '^(✔|✘) +cluster' \
+    || { fail "tofu cluster" "falhou; detalhes em $TOFU_DIR/cluster/last-apply.log"; summary || true; exit 1; }
+}
+
 cmd_up() {
   preflight
   cluster_start
   connect_planes
+  section "OpenBao"
+  vault_auth
   summary
 }
 

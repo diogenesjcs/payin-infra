@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # task tofu:plan | tofu:apply: módulos OpenTofu do plano corporativo, em ordem (spec 003, FR-009;
-# research R8). Estado criptografado em ~/.payin/tofu/<módulo>/; credenciais lidas dos arquivos
+# research R8), e o módulo cluster quando o cluster existe (spec 004, research R6).
+# Uso: tofu.sh plan|apply [módulo...]   (sem módulos: todos). Estado criptografado em ~/.payin/tofu/<módulo>/; credenciais lidas dos arquivos
 # de ~/.payin/secrets pelos próprios módulos; só a frase do estado passa por variável.
 set -euo pipefail
 umask 077  # estado e logs só do dono
@@ -15,6 +16,16 @@ source "$REPO_ROOT/scripts/lib/openbao.sh"
 cd "$REPO_ROOT"
 
 MODULES="keycloak openbao gitlab"
+
+cluster_exists() {
+  kind get clusters 2>/dev/null | grep -qx "$CLUSTER_NAME"
+}
+
+# CA da API do cluster atual (pública), para o auth Kubernetes do OpenBao.
+cluster_ca() {
+  kubectl config view --raw -o \
+    jsonpath="{.clusters[?(@.name==\"$KUBE_CONTEXT\")].cluster.certificate-authority-data}" | base64 -d
+}
 
 prereqs() {
   section "pré-requisitos"
@@ -77,12 +88,20 @@ run_module() {
 }
 
 main() {
-  local cmd="$1" m
+  local cmd="$1" m modules
+  shift
+  modules="${*:-$MODULES}"
+  if [ $# -eq 0 ] && cluster_exists; then modules="$modules cluster"; fi
   prereqs
   TF_VAR_state_passphrase="$(cat "$SECRETS_DIR/tofu-state-passphrase")"
   export TF_VAR_state_passphrase
-  for m in $MODULES; do
+  for m in $modules; do
     if [ "$m" = gitlab ]; then "$REPO_ROOT/scripts/gitlab-token.sh" ensure; fi
+    if [ "$m" = cluster ]; then
+      TF_VAR_kubernetes_ca_pem="$(cluster_ca)" || true
+      [ -n "${TF_VAR_kubernetes_ca_pem:-}" ] || { fail cluster "sem CA do contexto $KUBE_CONTEXT no kubeconfig"; summary || true; exit 1; }
+      export TF_VAR_kubernetes_ca_pem
+    fi
     section "tofu $cmd: $m"
     run_module "$cmd" "$m" || { summary || true; exit 1; }
   done
@@ -90,6 +109,6 @@ main() {
 }
 
 case "${1:-}" in
-  plan|apply) main "$1" ;;
-  *) die "uso: $0 plan|apply" ;;
+  plan|apply) main "$@" ;;
+  *) die "uso: $0 plan|apply [módulo...]" ;;
 esac
