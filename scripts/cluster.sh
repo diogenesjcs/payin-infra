@@ -273,6 +273,8 @@ cmd_recreate() {
     else read -r answer || true; fi
   fi
   [ "$answer" = "payin-cluster" ] || die "confirmação não recebida; nada foi apagado"
+  # Pré-voo antes de apagar: sem plano corporativo pronto, o cluster fica como está.
+  preflight
   section "recriação"
   cluster_delete
   cmd_up
