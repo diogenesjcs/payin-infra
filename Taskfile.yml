@@ -52,3 +52,9 @@ tasks:
     desc: Inicializa o OpenBao uma única vez e grava chave e token em ~/.payin/secrets
     cmds:
       - ./scripts/vault.sh init
+
+  down:purge:
+    desc: Apaga os volumes do plano corporativo (pede confirmação; CONFIRM=payin-corp para não interativo)
+    interactive: true
+    cmds:
+      - ./scripts/corp.sh purge

@@ -140,8 +140,38 @@ cmd_down() {
   summary
 }
 
+# Apaga os volumes do plano com confirmação; move estado e segredos produzidos (FR-017; research R15).
+cmd_purge() {
+  section "down:purge"
+  local vols answer="${CONFIRM:-}" dest n
+  vols="$(docker volume ls -q --filter label=com.docker.compose.project=payin-corp | paste -sd ' ')"
+  printf 'Apaga contêineres e volumes do projeto payin-corp: %s\n' "${vols:-(nenhum volume)}"
+  printf 'Move para %s/<data-hora>/: %s e %s\n' "$PURGED_DIR" "$TOFU_DIR" "$PRODUCED_SECRETS"
+  if [ -z "$answer" ]; then
+    if [ -t 0 ]; then
+      read -r -p 'Digite payin-corp para confirmar: ' answer || true
+    else
+      read -r answer || true
+    fi
+  fi
+  [ "$answer" = "payin-corp" ] || die "confirmação não recebida; nada foi apagado"
+
+  docker compose --profile test down -v --remove-orphans
+  ok "volumes" "apagados"
+
+  dest="$PURGED_DIR/$(date +%Y%m%d-%H%M%S)"
+  (umask 077 && mkdir -p "$dest")
+  chmod 700 "$PURGED_DIR"
+  if [ -d "$TOFU_DIR" ]; then mv "$TOFU_DIR" "$dest/tofu"; ok "estado do OpenTofu" "movido para $dest"; fi
+  for n in $PRODUCED_SECRETS; do
+    if [ -e "$SECRETS_DIR/$n" ]; then mv "$SECRETS_DIR/$n" "$dest/"; ok "$n" "movido para $dest"; fi
+  done
+  summary
+}
+
 case "${1:-}" in
   up) cmd_up ;;
   down) cmd_down ;;
-  *) die "uso: $0 up|down" ;;
+  purge) cmd_purge ;;
+  *) die "uso: $0 up|down|purge" ;;
 esac
