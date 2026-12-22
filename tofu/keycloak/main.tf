@@ -123,3 +123,48 @@ resource "keycloak_openid_client_scope" "api" {
   description            = each.value
   include_in_token_scope = true
 }
+
+# --- Apicurio Registry (spec 005, research R5): interface pública com PKCE e API só bearer.
+locals {
+  apicurio_hosts = ["https://schemas.dev.localtest.me", "https://schemas.hml.localtest.me"]
+}
+
+resource "keycloak_openid_client" "apicurio_ui" {
+  realm_id                        = keycloak_realm.corp.id
+  client_id                       = "apicurio-ui"
+  name                            = "apicurio-ui"
+  enabled                         = true
+  access_type                     = "PUBLIC"
+  standard_flow_enabled           = true
+  pkce_code_challenge_method      = "S256"
+  valid_redirect_uris             = [for h in local.apicurio_hosts : "${h}/*"]
+  valid_post_logout_redirect_uris = [for h in local.apicurio_hosts : "${h}/*"]
+  web_origins                     = local.apicurio_hosts
+}
+
+resource "keycloak_openid_client" "apicurio_api" {
+  realm_id    = keycloak_realm.corp.id
+  client_id   = "apicurio-api"
+  name        = "apicurio-api"
+  enabled     = true
+  access_type = "BEARER-ONLY"
+}
+
+resource "keycloak_openid_audience_protocol_mapper" "apicurio_ui" {
+  realm_id                 = keycloak_realm.corp.id
+  client_id                = keycloak_openid_client.apicurio_ui.id
+  name                     = "audience-apicurio-api"
+  included_client_audience = keycloak_openid_client.apicurio_api.client_id
+  add_to_access_token      = true
+  add_to_id_token          = false
+}
+
+resource "keycloak_client_scope_assignments" "apicurio_ui" {
+  realm_id  = keycloak_realm.corp.id
+  client_id = keycloak_openid_client.apicurio_ui.id
+  default_scopes = [
+    "acr", "basic", "email", "profile", "roles", "web-origins",
+    keycloak_openid_client_scope.groups.name,
+  ]
+  optional_scopes = ["offline_access"]
+}
