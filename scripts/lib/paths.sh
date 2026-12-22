@@ -24,3 +24,11 @@ PURGED_DIR="$PAYIN_HOME/purged"
 
 # Segredos produzidos pelas ferramentas, fora de config/secrets.list (spec 003, research R2).
 PRODUCED_SECRETS="openbao-unseal-key openbao-root-token gitlab-admin-token"
+
+# Cluster local (spec 004, research R2 e R11).
+CLUSTER_NAME="payin"
+KUBE_CONTEXT="kind-$CLUSTER_NAME"
+CLUSTER_NODES="$CLUSTER_NAME-control-plane $CLUSTER_NAME-worker $CLUSTER_NAME-worker2"
+CLUSTER_EDGE_PORT=8443
+CLUSTER_API_PORT=6443
+CLUSTER_WAIT_TIMEOUT="${CLUSTER_WAIT_TIMEOUT:-900}"
