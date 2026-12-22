@@ -1,0 +1,53 @@
+# Job da prova (task data:probe). @NS@ e @IMAGE@ são trocados pelo scripts/data-probe.sh.
+# Credenciais só por referência aos Secrets do External Secrets (nada de valor aqui).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-probe
+  namespace: @NS@
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: data-probe
+        payin.io/sso: "true"
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: probe
+          image: @IMAGE@
+          imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          env:
+            - {name: REGISTRY_URL, value: "http://registry-app-service:8080/apis/registry/v3"}
+            - {name: TOKEN_URL, value: "https://sso.localtest.me/realms/corp/protocol/openid-connect/token"}
+            - {name: CA_FILE, value: /etc/payin-ca/ca.crt}
+            - {name: CLIENT_ID, valueFrom: {secretKeyRef: {name: apicurio-probe, key: client_id}}}
+            - {name: CLIENT_SECRET, valueFrom: {secretKeyRef: {name: apicurio-probe, key: client_secret}}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka-kafka-bootstrap:9092"}
+            - {name: KAFKA_USER, value: prova}
+            - {name: KAFKA_PASSWORD, valueFrom: {secretKeyRef: {name: kafka-prova, key: password}}}
+            - {name: DB_HOST, value: pg-pooler-rw}
+            - {name: DB_NAME, value: prova}
+            - {name: DB_FORBIDDEN, value: apicurio}
+            - {name: DB_USER, valueFrom: {secretKeyRef: {name: db-prova, key: username}}}
+            - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: db-prova, key: password}}}
+            - {name: VALKEY_ADDR, value: "valkey:6379"}
+            - {name: VALKEY_PASSWORD, valueFrom: {secretKeyRef: {name: valkey-users, key: default}}}
+          volumeMounts:
+            - {name: payin-ca, mountPath: /etc/payin-ca, readOnly: true}
+      volumes:
+        - name: payin-ca
+          secret:
+            secretName: payin-ca

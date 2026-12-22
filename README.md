@@ -10,7 +10,8 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 |---|---|---|
 | F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
 | F1 | Plataforma: plano corporativo, cluster kind com GitOps, espelho no GitHub | concluída |
-| F2+ | Dados, telemetria, golden path, domínio | — |
+| F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz (F2.2) | em andamento |
+| F3+ | Golden path, domínio | — |
 
 ## Requisitos
 
@@ -175,6 +176,46 @@ Daqui em diante, `task up` sobe os dois planos e `task down` para os dois.
   sai, exceto DNS, o próprio namespace e o Gateway).
 - **Runner:** runner da instância com executor Kubernetes; jobs viram pods em `gitlab-runner`.
 
+## Dados da plataforma
+
+Cada ambiente (`payin-dev`, `payin-hml`) tem PostgreSQL, Kafka, Apicurio Registry e Valkey, declarados no
+`gitops` em `data/payin-<amb>/` e geridos por operadores ([spec 005](specs/005-platform-data/spec.md)).
+Todas as senhas nascem no OpenTofu (`tofu/openbao/data.tf`), ficam em `kv/<amb>/...` e chegam ao
+namespace pelo External Secrets.
+
+| Peça | Endereço no ambiente | Credencial (`Secret`) |
+|---|---|---|
+| PostgreSQL (1 primário + 1 réplica) | `pg-pooler-rw:5432` para serviços; `pg-rw` direto | `db-<serviço>` (`username`, `password`) |
+| Kafka KRaft (dev 1 nó, hml 3) | `kafka-kafka-bootstrap:9092`, SCRAM-SHA-512 | `kafka-<usuário>` (`password`) |
+| Apicurio Registry | `http://registry-app-service:8080/apis/registry/v3`; fora do cluster `https://schemas.<amb>.localtest.me` | leitura anônima; escrita com token do Keycloak |
+| Valkey | `valkey:6379`, usuário `default` | `valkey-users` (`default`) |
+
+No navegador, `https://schemas.dev.localtest.me` e `https://schemas.hml.localtest.me` pedem login no
+Keycloak: `platform-admins` administra (inclusive as regras globais), `payin-devs` publica schemas,
+`payin-oncall` só lê. A regra global `COMPATIBILITY=BACKWARD` é criada pelo `Job`
+`registry-global-rules` de cada ambiente.
+
+| Comando | O que faz |
+|---|---|
+| `task data:probe ENV=dev` | Prova ponta a ponta no ambiente: schema no registry, Avro produzido e consumido, banco pelo pooler, Valkey |
+| `task data:rotate CAMINHO=dev/prova/db` | Troca uma senha no cofre; o External Secrets entrega em até 1 min e o operador atualiza a role |
+
+### Declarar um banco, um tópico ou um usuário
+
+1. **Senha:** acrescente o caminho em `local.data_secrets` (`tofu/openbao/data.tf`) e rode
+   `task tofu:apply`.
+2. **Banco:** no `gitops`, um `ExternalSecret` `db-<serviço>` (tipo `kubernetes.io/basic-auth`), a role em
+   `Cluster.spec.managed.roles` e um `Database` com `owner` igual à role e `CONNECT` revogado de
+   `public` (ver `data/payin-<amb>/postgres.yaml`).
+3. **Tópico:** um `KafkaTopic` com rótulo `strimzi.io/cluster: kafka` e nome
+   `payin.<domínio>.<evento>.v<N>`.
+4. **Usuário Kafka:** um `ExternalSecret` `kafka-<usuário>` e um `KafkaUser` SCRAM com
+   `password.valueFrom.secretKeyRef` e ACLs por prefixo (ver `data/payin-<amb>/kafka.yaml`).
+5. MR no `gitops`; o Argo CD aplica em até 1 min.
+
+Os dados de teste moram nos volumes do kind e somem num `task cluster:recreate`; bancos, tópicos,
+usuários e a regra global voltam do Git, e a prova recria o schema.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
@@ -197,6 +238,8 @@ Daqui em diante, `task up` sobe os dois planos e `task down` para os dois.
 | `task cluster:up`: aplicações fora de Synced/Healthy | Chart ou recurso com erro | `kubectl --context kind-payin -n argocd get applications` e a interface do Argo CD |
 | `kind create` falha com "cgroup v1" ou pods de ambientes se alcançam | WSL antigo (kernel 5.15) | `wsl --update`, reiniciar o Docker Desktop e `task cluster:recreate` |
 | Traefik `unhealthy` com o healthcheck estourando o tempo | Limite de memória baixo sob cgroup v2 | O `compose.yaml` já dá 256 MiB; conferir se não foi reduzido |
+| `task data:probe`: ✘ no token ou no registry | Keycloak fora do ar ou registry ainda subindo | `kubectl --context kind-payin -n payin-<amb> get pods`; repetir depois de `registry-app` pronto |
+| `task data:probe`: ✘ banco depois de `data:rotate` | `Secret` ainda não atualizado (refresh de 1 min) | Esperar 1 min e repetir |
 | Espelho do `gitops` com erro de autenticação | Deploy key ausente ou de um espelho anterior | `task github:mirror` |
 | `tofu:apply` recusa o gitlab: "GitHub não respondeu" | Sem rede: sem saber se o `payin-gitops` existe, nada é aplicado | Repetir com rede |
 | `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |

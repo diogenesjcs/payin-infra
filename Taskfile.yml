@@ -97,6 +97,20 @@ tasks:
     cmds:
       - ./scripts/github-mirror.sh
 
+  data:probe:
+    desc: "Prova ponta a ponta dos dados de um ambiente: schema, Avro no Kafka, banco e Valkey (ENV=dev|hml)"
+    cmds:
+      - ./scripts/data-probe.sh {{.ENV}}
+    requires:
+      vars: [ENV]
+
+  data:rotate:
+    desc: "Troca uma senha de dados no cofre; o External Secrets entrega em até 1 min (CAMINHO=dev/prova/db)"
+    cmds:
+      - TOFU_REPLACE='random_password.data["{{.CAMINHO}}"]' ./scripts/tofu.sh apply openbao
+    requires:
+      vars: [CAMINHO]
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:
