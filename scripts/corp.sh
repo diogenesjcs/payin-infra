@@ -22,6 +22,11 @@ CORP_PORTS="$EDGE_PORTS 2222"
 WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-900}"
 RENEW_BEFORE=2592000   # 30 dias, em segundos
 
+# Impressão digital da configuração da borda: hash do traefik.yml e inode da pasta de rotas.
+edge_config_id() {
+  printf '%s-%s' "$(sha256sum edge/traefik.yml | cut -c1-12)" "$(stat -c %i edge/dynamic)"
+}
+
 traefik_running() {
   [ -n "$(docker compose ps -q --status running traefik 2>/dev/null)" ]
 }
@@ -115,6 +120,8 @@ cmd_up() {
   if traefik_running; then was_running=1; fi
   section "compose"
   compose_env
+  PAYIN_EDGE_CONFIG="$(edge_config_id)"
+  export PAYIN_EDGE_CONFIG
   if ! docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"; then
     fail "serviços" "não ficaram saudáveis em ${WAIT_TIMEOUT}s; contêineres mantidos para diagnóstico"
     docker compose ps -a --format 'table {{.Service}}\t{{.Status}}'

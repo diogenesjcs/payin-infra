@@ -42,6 +42,10 @@ services:
   traefik:
     <<: *img-traefik
     restart: unless-stopped
+    # Muda quando a configuração estática ou a pasta de rotas mudam (scripts/corp.sh): o compose
+    # recria o contêiner, que não percebe sozinho troca de traefik.yml nem pasta recriada pelo git.
+    environment:
+      PAYIN_EDGE_CONFIG: ${PAYIN_EDGE_CONFIG:-}
     # Só loopback (FR-016).
     ports:
       - "127.0.0.1:80:80"
