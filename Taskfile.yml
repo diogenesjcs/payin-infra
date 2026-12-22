@@ -38,15 +38,32 @@ tasks:
     cmds:
       - ./scripts/ca.sh untrust-windows
 
+  up:
+    desc: Sobe o plano corporativo e o cluster (cria o cluster na primeira vez)
+    cmds:
+      - task: up:corp
+      - task: cluster:up
+
+  down:
+    desc: Para o cluster e o plano corporativo, preservando cluster e volumes
+    cmds:
+      - task: cluster:stop
+      - ./scripts/corp.sh down
+
   up:corp:
     desc: Sobe o plano corporativo (pré-voo, certificado da borda, compose --wait)
     cmds:
       - ./scripts/corp.sh up
 
-  down:
-    desc: Para o plano corporativo, preservando os volumes
+  cluster:up:
+    desc: Cria ou religa o cluster kind, liga-o ao plano corporativo e espera o Argo CD sincronizar
     cmds:
-      - ./scripts/corp.sh down
+      - ./scripts/cluster.sh up
+
+  cluster:stop:
+    desc: Para os nós do cluster, preservando-o
+    cmds:
+      - ./scripts/cluster.sh stop
 
   vault:init:
     desc: Inicializa o OpenBao uma única vez e grava chave e token em ~/.payin/secrets
