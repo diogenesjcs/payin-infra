@@ -42,6 +42,10 @@ services:
   traefik:
     <<: *img-traefik
     restart: unless-stopped
+    # Muda quando a configuração estática ou a pasta de rotas mudam (scripts/corp.sh): o compose
+    # recria o contêiner, que não percebe sozinho troca de traefik.yml nem pasta recriada pelo git.
+    environment:
+      PAYIN_EDGE_CONFIG: ${PAYIN_EDGE_CONFIG:-}
     # Só loopback (FR-016).
     ports:
       - "127.0.0.1:80:80"
@@ -78,6 +82,194 @@ services:
       start_period: 5s
     mem_limit: 64m
 
+  keycloak-db:
+    <<: *img-keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/keycloak-db-password
+    # Segredos com origem environment: copiados com dono e modo (research R1).
+    secrets:
+      - source: keycloak-db-password
+        uid: "999"
+        gid: "999"
+        mode: 0400
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql
+    networks: [payin-corp]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    mem_limit: 256m
+
+  keycloak:
+    <<: *img-keycloak
+    restart: unless-stopped
+    # O Keycloak não lê *_FILE; as senhas viram variáveis só do processo, fora do docker inspect (research R6).
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        export KC_DB_PASSWORD="$$(</run/secrets/keycloak-db-password)"
+        KC_BOOTSTRAP_ADMIN_PASSWORD="$$(</run/secrets/keycloak-admin-password)";
+        exec /opt/keycloak/bin/kc.sh start
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: https://sso.localtest.me
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    secrets:
+      - source: keycloak-db-password
+        uid: "1000"
+        gid: "0"
+        mode: 0400
+      - source: keycloak-admin-password
+        uid: "1000"
+        gid: "0"
+        mode: 0400
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    # Saúde e métricas na porta de gestão 9000, só dentro da rede (FR-004).
+    networks: [payin-corp]
+    healthcheck:
+      # A imagem não tem curl nem wget.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+    mem_limit: 1g
+
+  openbao:
+    <<: *img-openbao
+    restart: unless-stopped
+    # O entrypoint da imagem passa -config=/openbao/config ao subcomando server (research R7).
+    command: server
+    volumes:
+      - ./openbao/config.hcl:/openbao/config/config.hcl:ro
+      - openbao-data:/openbao/file
+    networks: [payin-corp]
+    healthcheck:
+      # Saudável quando responde, aberto ou não: a abertura é do scripts/corp.sh.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8200/v1/sys/health?uninitcode=200&sealedcode=200&standbyok=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    mem_limit: 256m
+
+  gitlab:
+    <<: *img-gitlab
+    restart: unless-stopped
+    shm_size: 256m
+    # O Omnibus mexe nos arquivos de trusted-certs no reconfigure: a CA é copiada para o volume
+    # a cada arranque, a partir de uma montagem só leitura (research R4).
+    entrypoint:
+      - /bin/bash
+      - -c
+      - install -D -m 0644 /etc/payin/ca.pem /etc/gitlab/trusted-certs/payin-ca.crt && exec /assets/init-container
+    # SSH só em loopback (FR-019); HTTP e registry saem pela borda.
+    ports:
+      - "127.0.0.1:2222:22"
+    # Configuração do Omnibus (research R3 e R5). Segredos lidos de /run/secrets no reconfigure.
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://gitlab.localtest.me'
+        registry_external_url 'https://registry.localtest.me'
+
+        # TLS terminado na borda (ADR-0037)
+        gitlab_rails['nginx']['listen_port'] = 80
+        gitlab_rails['nginx']['listen_https'] = false
+        gitlab_rails['nginx']['proxy_set_headers'] = { 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Ssl' => 'on' }
+        gitlab_rails['nginx']['real_ip_trusted_addresses'] = ['172.16.0.0/12']
+        gitlab_rails['nginx']['real_ip_header'] = 'X-Forwarded-For'
+        gitlab_rails['nginx']['real_ip_recursive'] = 'on'
+        registry['nginx']['listen_port'] = 5050
+        registry['nginx']['listen_https'] = false
+        registry['nginx']['proxy_set_headers'] = { 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Ssl' => 'on' }
+        gitlab_rails['trusted_proxies'] = ['172.16.0.0/12']
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+
+        # Memória (ADR-0005, FR-003)
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+        gitlab_kas['enable'] = false
+        gitlab_pages['enable'] = false
+        gitlab_rails['usage_ping_enabled'] = false
+
+        # Root inicial (vale só na primeira inicialização do volume)
+        gitlab_rails['initial_root_password'] = File.read('/run/secrets/gitlab-root-password').strip
+
+        # E-mail para o Mailpit
+        gitlab_rails['smtp_enable'] = true
+        gitlab_rails['smtp_address'] = 'mailpit'
+        gitlab_rails['smtp_port'] = 1025
+        gitlab_rails['smtp_tls'] = false
+        gitlab_rails['smtp_enable_starttls_auto'] = false
+        gitlab_rails['gitlab_email_from'] = 'gitlab@payin.test'
+
+        # SSO pelo realm corp (research R5). Administradores: pré-criados pelo tofu/gitlab.
+        gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
+        gitlab_rails['omniauth_block_auto_created_users'] = false
+        gitlab_rails['omniauth_auto_link_user'] = ['openid_connect']
+        gitlab_rails['omniauth_providers'] = [{
+          name: 'openid_connect',
+          label: 'Keycloak',
+          args: {
+            name: 'openid_connect',
+            scope: ['openid', 'profile', 'email'],
+            response_type: 'code',
+            issuer: 'https://sso.localtest.me/realms/corp',
+            discovery: true,
+            client_auth_method: 'basic',
+            uid_field: 'preferred_username',
+            pkce: true,
+            client_options: {
+              identifier: 'gitlab',
+              secret: File.read('/run/secrets/oidc-gitlab-client-secret').strip,
+              redirect_uri: 'https://gitlab.localtest.me/users/auth/openid_connect/callback'
+            }
+          }
+        }]
+    secrets:
+      - source: gitlab-root-password
+        mode: 0400
+      - source: oidc-gitlab-client-secret
+        mode: 0400
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+      - ${HOME}/.payin/ca/rootCA.pem:/etc/payin/ca.pem:ro
+    networks: [payin-corp]
+    healthcheck:
+      # gitlab-healthcheck sai 0 enquanto o rc não existe e o rc nasce no meio do reconfigure,
+      # que ainda reinicia Puma e Workhorse: só saudável com rc presente e reconfigure encerrado.
+      test: ["CMD-SHELL", "test -f /opt/gitlab/etc/gitlab-healthcheck-rc && ! pgrep -f '[c]inc-client|[c]hef-client' >/dev/null && /opt/gitlab/bin/gitlab-healthcheck --fail --silent --max-time 10 >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 600s
+    mem_limit: 4g
+
   # Sonda de teste: docker compose run --rm probe --cacert /etc/payin/ca.pem https://...
   probe:
     <<: *img-curl
@@ -92,3 +284,20 @@ networks:
 
 volumes:
   mailpit-data:
+  keycloak-db-data:
+  openbao-data:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
+
+# Segredos do compose com origem environment (research R1): o scripts/corp.sh exporta
+# PAYIN_SECRET_<NOME> a partir de ~/.payin/secrets/<nome> só para o processo do compose.
+secrets:
+  keycloak-db-password:
+    environment: PAYIN_SECRET_KEYCLOAK_DB_PASSWORD
+  keycloak-admin-password:
+    environment: PAYIN_SECRET_KEYCLOAK_ADMIN_PASSWORD
+  gitlab-root-password:
+    environment: PAYIN_SECRET_GITLAB_ROOT_PASSWORD
+  oidc-gitlab-client-secret:
+    environment: PAYIN_SECRET_OIDC_GITLAB_CLIENT_SECRET

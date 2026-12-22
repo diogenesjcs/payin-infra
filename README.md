@@ -67,32 +67,63 @@ As versões ficam no [`mise.toml`](mise.toml) e a do mise em [`scripts/bootstrap
 
 ## Plano corporativo
 
-Borda HTTPS em `*.localtest.me` (Traefik) e Mailpit, em compose ([spec 002](specs/002-corp-edge/spec.md)). Rode na ordem:
+Borda HTTPS, Mailpit, GitLab, Keycloak e OpenBao em compose, configurados por OpenTofu
+([spec 002](specs/002-corp-edge/spec.md), [spec 003](specs/003-corp-tools/spec.md)). Rode na ordem:
 
 ```bash
-task secrets:init        # segredos do bootstrap em ~/.payin/secrets (nunca sobrescreve)
+task secrets:init        # senhas e segredos em ~/.payin/secrets (nunca sobrescreve)
 task ca:init             # CA local em ~/.payin/ca, confiada na distro (usa sudo)
 task ca:trust-windows    # entrada sua: o Windows pede confirmação para confiar na CA
-task up:corp             # sobe a borda e o Mailpit; termina quando estão saudáveis
+task up:corp             # sobe tudo e espera ficar pronto (primeira vez: alguns minutos)
+task vault:init          # só na primeira vez: inicializa o OpenBao
+task tofu:apply          # configura Keycloak, OpenBao e GitLab; rodar de novo não muda nada
 ```
 
 | Endereço | O que é |
 |---|---|
-| `https://mail.localtest.me` | Mailpit; os contêineres enviam e-mail para `mailpit:1025` |
+| `https://gitlab.localtest.me` | GitLab; botão "Keycloak" para entrar pelo SSO |
+| `https://registry.localtest.me` | Container Registry do GitLab |
+| `ssh://git@gitlab.localtest.me:2222` | Git por SSH |
+| `https://sso.localtest.me` | Keycloak; realms `corp` (pessoas e ferramentas) e `payin` (API) |
+| `https://vault.localtest.me` | OpenBao |
+| `https://mail.localtest.me` | Mailpit; recebe os e-mails do GitLab |
 | `https://edge.localtest.me` | Painel da borda, somente leitura |
-| Outro `*.localtest.me` corporativo ainda sem serviço | 404 da borda |
-| Qualquer outro `*.localtest.me` | Repassado por SNI, sem abrir o TLS, para o gateway do cluster em `127.0.0.1:8443` |
+| Outro `*.localtest.me` | Repassado por SNI ao gateway do cluster em `127.0.0.1:8443` |
 
 | Comando | O que faz |
 |---|---|
 | `task down` | Para o plano; os volumes continuam |
-| `task ca:untrust-windows` | Remove a CA das raízes confiáveis do Windows; a CA em `~/.payin/ca` continua |
+| `task tofu:plan` | Mostra o que o `tofu:apply` mudaria, sem aplicar |
+| `task gitlab:token` | Recria o token de administração do GitLab (o `tofu:apply` já faz quando falta ou está perto de vencer) |
+| `task down:purge` | Apaga os volumes do plano, depois de você digitar `payin-corp`. Move o estado do OpenTofu e os segredos produzidos para `~/.payin/purged/<data-hora>/` |
+| `task ca:untrust-windows` | Remove a CA das raízes confiáveis do Windows |
 
-- Tudo escuta só em `127.0.0.1`: nada fica acessível a outras máquinas da rede.
-- Com o plano no ar, `task doctor` acusa as portas 80 e 443 como ocupadas. É esperado: o diagnóstico é de pré-voo.
-- O certificado da borda é reemitido pelo `task up:corp` quando falta, vem de outra CA ou vence em menos de 30 dias.
-- Contêineres na rede `payin-corp` chegam aos endereços corporativos pela borda. Para confiar no certificado, montam `~/.payin/ca/rootCA.pem` (por convenção, em `/etc/payin/ca.pem`).
-- Sem a CA no Windows, tudo funciona na distro, e o navegador do Windows mostra aviso de certificado.
+### Login de teste
+
+| Usuário | Grupos | Senha |
+|---|---|---|
+| `teste-dev` | `payin-devs` | `~/.payin/secrets/keycloak-teste-dev-password` |
+| `teste-oncall` | `payin-devs`, `payin-oncall` | `~/.payin/secrets/keycloak-teste-oncall-password` |
+| `teste-admin` | `platform-admins` (administrador do GitLab) | `~/.payin/secrets/keycloak-teste-admin-password` |
+
+O root do GitLab (`~/.payin/secrets/gitlab-root-password`) é o acesso de emergência. Quem entrou
+pelo SSO não entra mais por senha local.
+
+### O que vale só localmente
+
+- **Chave do OpenBao no disco:** a chave de abertura (uma parte só) e o token raiz ficam em
+  `~/.payin/secrets/`, e o `task up:corp` abre o cofre sozinho. Isso é aceitável só aqui; num
+  ambiente real, a abertura usaria KMS ou várias pessoas.
+- **Limites do GitLab CE:** a aprovação de MR é possível, mas não obrigatória, e administrador por
+  grupo do SSO é recurso pago. Os membros de `platform-admins` são pré-criados pelo OpenTofu e
+  ligados no primeiro login pelo e-mail.
+- **Rede:** tudo escuta só em `127.0.0.1`. Com o plano no ar, `task doctor` acusa as portas 80,
+  443 e 2222 como ocupadas, e isso é esperado.
+- **Certificado da borda:** o `task up:corp` reemite quando falta, quando vem de outra CA ou quando
+  vence em menos de 30 dias.
+- **Contêineres na rede `payin-corp`:** chegam aos endereços corporativos pela borda e montam
+  `~/.payin/ca/rootCA.pem` (em `/etc/payin/ca.pem`).
+- **Limpeza de `~/.payin/purged/`:** é manual.
 
 ## Solução de problemas
 
@@ -107,6 +138,11 @@ task up:corp             # sobe a borda e o Mailpit; termina quando estão saud�
 | `task up:corp`: ✘ `porta 80` ou `443` | Outro programa escutando | Parar o programa indicado pelo PID |
 | `task up:corp`: serviços não ficaram saudáveis | Contêiner com erro | `docker compose logs <serviço>`; depois `task down` |
 | Aviso de certificado no navegador do Windows | CA não confiada no Windows | `task ca:trust-windows` e aceitar a confirmação |
+| `task up:corp`: ✘ OpenBao fechado e sem chave | `~/.payin/secrets/openbao-unseal-key` perdido | Sem a chave, o cofre não abre: `task down:purge` e começar de novo |
+| `task vault:init` recusa com "cofre novo, mas já existe chave" | Volume do OpenBao apagado à mão | Mover os arquivos `openbao-*` de `~/.payin/secrets/` ou usar `task down:purge` |
+| `task tofu:apply`: "decryption failed" | `tofu-state-passphrase` diferente da usada antes | Restaurar a frase; sem ela, o estado está perdido (`task down:purge`) |
+| GitLab responde 502 logo depois de subir | Puma ainda aquecendo | Esperar alguns segundos |
+| `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |
 
 ## Como o trabalho é feito
 

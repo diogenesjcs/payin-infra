@@ -15,6 +15,10 @@ entryPoints:
           permanent: true
   websecure:
     address: ":443"
+    # O padrão de 60 s corta o envio de camadas grandes ao registry (spec 003, research R13).
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
   # Só para o healthcheck do contêiner; não publicada no host.
   ping:
     address: ":8082"

@@ -1,0 +1,125 @@
+# Keycloak do plano corporativo (ADR-0011; spec 003, FR-010, research R11).
+locals {
+  secrets = pathexpand("~/.payin/secrets")
+  users   = { for u in yamldecode(file("${path.module}/../../config/corp-users.yaml")).users : u.username => u }
+  groups  = ["payin-devs", "payin-oncall", "platform-admins"]
+
+  # Clients OIDC do realm corp e seus endereços de retorno (convenções §1).
+  clients = {
+    gitlab  = ["https://gitlab.localtest.me/users/auth/openid_connect/callback"]
+    openbao = ["https://vault.localtest.me/ui/vault/auth/oidc/oidc/callback", "http://localhost:8250/oidc/callback"]
+    argocd  = ["https://argocd.localtest.me/auth/callback"]
+    signoz  = ["https://signoz.localtest.me/*"]
+    grafana = ["https://insights.localtest.me/login/generic_oauth"]
+  }
+
+  api_scopes = {
+    "payments:write" = "Criar pagamentos"
+    "payments:read"  = "Consultar pagamentos"
+    "refunds:write"  = "Criar reembolsos"
+  }
+}
+
+provider "keycloak" {
+  url       = "https://sso.localtest.me"
+  realm     = "master"
+  client_id = "admin-cli"
+  username  = "admin"
+  password  = trimspace(file("${local.secrets}/keycloak-admin-password"))
+}
+
+# --- realm corp: pessoas e SSO das ferramentas
+
+resource "keycloak_realm" "corp" {
+  realm        = "corp"
+  enabled      = true
+  display_name = "payin corp"
+}
+
+resource "keycloak_group" "corp" {
+  for_each = toset(local.groups)
+  realm_id = keycloak_realm.corp.id
+  name     = each.key
+}
+
+resource "keycloak_user" "test" {
+  for_each       = local.users
+  realm_id       = keycloak_realm.corp.id
+  username       = each.key
+  email          = each.value.email
+  email_verified = true
+  first_name     = each.value.first_name
+  last_name      = each.value.last_name
+  enabled        = true
+
+  initial_password {
+    value     = sensitive(trimspace(file("${local.secrets}/keycloak-${each.key}-password")))
+    temporary = false
+  }
+}
+
+resource "keycloak_user_groups" "test" {
+  for_each   = local.users
+  realm_id   = keycloak_realm.corp.id
+  user_id    = keycloak_user.test[each.key].id
+  group_ids  = [for g in each.value.groups : keycloak_group.corp[g].id]
+  exhaustive = true
+}
+
+# Grupos do usuário no token (claim "groups", nomes sem caminho).
+resource "keycloak_openid_client_scope" "groups" {
+  realm_id               = keycloak_realm.corp.id
+  name                   = "groups"
+  description            = "Grupos do usuário"
+  include_in_token_scope = true
+}
+
+resource "keycloak_openid_group_membership_protocol_mapper" "groups" {
+  realm_id            = keycloak_realm.corp.id
+  client_scope_id     = keycloak_openid_client_scope.groups.id
+  name                = "groups"
+  claim_name          = "groups"
+  full_path           = false
+  add_to_id_token     = true
+  add_to_access_token = true
+  add_to_userinfo     = true
+}
+
+resource "keycloak_openid_client" "corp" {
+  for_each              = local.clients
+  realm_id              = keycloak_realm.corp.id
+  client_id             = each.key
+  name                  = each.key
+  enabled               = true
+  access_type           = "CONFIDENTIAL"
+  standard_flow_enabled = true
+  client_secret         = sensitive(trimspace(file("${local.secrets}/oidc-${each.key}-client-secret")))
+  valid_redirect_uris   = each.value
+}
+
+resource "keycloak_client_scope_assignments" "corp" {
+  for_each  = local.clients
+  realm_id  = keycloak_realm.corp.id
+  client_id = keycloak_openid_client.corp[each.key].id
+  default_scopes = [
+    "acr", "basic", "email", "profile", "roles", "web-origins",
+    keycloak_openid_client_scope.groups.name,
+  ]
+  optional_scopes = ["offline_access"]
+}
+
+# --- realm payin: clientes da API e service accounts (clients chegam com os serviços, F4)
+
+resource "keycloak_realm" "payin" {
+  realm        = "payin"
+  enabled      = true
+  display_name = "payin API"
+}
+
+resource "keycloak_openid_client_scope" "api" {
+  for_each               = local.api_scopes
+  realm_id               = keycloak_realm.payin.id
+  name                   = each.key
+  description            = each.value
+  include_in_token_scope = true
+}

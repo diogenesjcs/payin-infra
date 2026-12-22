@@ -12,12 +12,48 @@ http:
       entryPoints: [websecure]
       service: api@internal
       tls: {}
+    gitlab:
+      rule: Host(`gitlab.localtest.me`)
+      entryPoints: [websecure]
+      service: gitlab
+      tls: {}
+    registry:
+      rule: Host(`registry.localtest.me`)
+      entryPoints: [websecure]
+      service: registry
+      tls: {}
+    sso:
+      rule: Host(`sso.localtest.me`)
+      entryPoints: [websecure]
+      service: keycloak
+      tls: {}
+    vault:
+      rule: Host(`vault.localtest.me`)
+      entryPoints: [websecure]
+      service: openbao
+      tls: {}
 
   services:
     mailpit:
       loadBalancer:
         servers:
           - url: http://mailpit:8025
+    gitlab:
+      loadBalancer:
+        servers:
+          - url: http://gitlab:80
+    registry:
+      loadBalancer:
+        servers:
+          - url: http://gitlab:5050
+    keycloak:
+      loadBalancer:
+        servers:
+          - url: http://keycloak:8080
+    openbao:
+      loadBalancer:
+        servers:
+          - url: http://openbao:8200
 
 # Repasse por SNI (FR-008, research R5 e R6): qualquer outro *.localtest.me vai para o gateway
 # do kind sem abrir o TLS. A lista de exclusão é a mesma de x-corp-hosts no compose.yaml.

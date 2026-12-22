@@ -10,11 +10,22 @@ source "$REPO_ROOT/scripts/lib/output.sh"
 source "$REPO_ROOT/scripts/lib/paths.sh"
 # shellcheck source=lib/ports.sh
 source "$REPO_ROOT/scripts/lib/ports.sh"
+# shellcheck source=lib/compose-env.sh
+source "$REPO_ROOT/scripts/lib/compose-env.sh"
+# shellcheck source=lib/openbao.sh
+source "$REPO_ROOT/scripts/lib/openbao.sh"
 cd "$REPO_ROOT"
 
 EDGE_PORTS="80 443"
-WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-90}"
+CORP_PORTS="$EDGE_PORTS 2222"
+# A primeira subida do GitLab leva minutos (spec 003, research R14).
+WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-900}"
 RENEW_BEFORE=2592000   # 30 dias, em segundos
+
+# Impressão digital da configuração da borda: hash do traefik.yml e inode da pasta de rotas.
+edge_config_id() {
+  printf '%s-%s' "$(sha256sum edge/traefik.yml | cut -c1-12)" "$(stat -c %i edge/dynamic)"
+}
 
 traefik_running() {
   [ -n "$(docker compose ps -q --status running traefik 2>/dev/null)" ]
@@ -39,11 +50,11 @@ preflight() {
   if [ -f "$CA_CERT" ] && [ -f "$CA_KEY" ]; then ok "CA local" "presente"; else fail "CA local" "ausente — rode task ca:init"; fi
 
   if traefik_running; then
-    ok "portas $EDGE_PORTS" "já com a borda deste projeto"
+    ok "portas $CORP_PORTS" "já com o plano deste projeto"
   else
     ports_scan
     local p busy
-    for p in $EDGE_PORTS; do
+    for p in $CORP_PORTS; do
       busy="$(port_busy "$p")"
       if [ -z "$busy" ]; then ok "porta $p" "livre"; else fail "porta $p" "ocupada ($busy)"; fi
     done
@@ -81,12 +92,36 @@ edge_cert() {
   fi
 }
 
+# Abre o OpenBao quando inicializado e fechado (FR-007; research R7).
+vault_unseal() {
+  section "OpenBao"
+  local st
+  if ! st="$(bao_seal_status)"; then
+    fail "OpenBao" "não responde em $BAO_URL"
+    return
+  fi
+  if [ "$(jq -r .initialized <<<"$st")" != true ]; then
+    ok "OpenBao" "não inicializado — rode task vault:init (uma vez)"
+  elif [ "$(jq -r .sealed <<<"$st")" != true ]; then
+    ok "OpenBao" "aberto"
+  elif [ ! -s "$BAO_UNSEAL_KEY_FILE" ]; then
+    fail "OpenBao" "fechado e sem chave em $BAO_UNSEAL_KEY_FILE; sem ela, só task down:purge recupera"
+  elif bao_unseal; then
+    ok "OpenBao" "aberto com a chave local"
+  else
+    fail "OpenBao" "a chave local não abriu o cofre"
+  fi
+}
+
 cmd_up() {
   preflight
   edge_cert
   local was_running=0
   if traefik_running; then was_running=1; fi
   section "compose"
+  compose_env
+  PAYIN_EDGE_CONFIG="$(edge_config_id)"
+  export PAYIN_EDGE_CONFIG
   if ! docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"; then
     fail "serviços" "não ficaram saudáveis em ${WAIT_TIMEOUT}s; contêineres mantidos para diagnóstico"
     docker compose ps -a --format 'table {{.Service}}\t{{.Status}}'
@@ -97,9 +132,11 @@ cmd_up() {
   # O Traefik não relê o certificado padrão sozinho: reinicia se ele mudou com a borda no ar.
   if [ "$EDGE_CERT_ISSUED" -eq 1 ] && [ "$was_running" -eq 1 ]; then
     docker compose restart traefik >/dev/null
+    compose_env
     docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" traefik >/dev/null
   fi
   ok "serviços" "$(docker compose ps --format '{{.Service}}' | sort | paste -sd ' ')"
+  vault_unseal
   summary
 }
 
@@ -110,8 +147,38 @@ cmd_down() {
   summary
 }
 
+# Apaga os volumes do plano com confirmação; move estado e segredos produzidos (FR-017; research R15).
+cmd_purge() {
+  section "down:purge"
+  local vols answer="${CONFIRM:-}" dest n
+  vols="$(docker volume ls -q --filter label=com.docker.compose.project=payin-corp | paste -sd ' ')"
+  printf 'Apaga contêineres e volumes do projeto payin-corp: %s\n' "${vols:-(nenhum volume)}"
+  printf 'Move para %s/<data-hora>/: %s e %s\n' "$PURGED_DIR" "$TOFU_DIR" "$PRODUCED_SECRETS"
+  if [ -z "$answer" ]; then
+    if [ -t 0 ]; then
+      read -r -p 'Digite payin-corp para confirmar: ' answer || true
+    else
+      read -r answer || true
+    fi
+  fi
+  [ "$answer" = "payin-corp" ] || die "confirmação não recebida; nada foi apagado"
+
+  docker compose --profile test down -v --remove-orphans
+  ok "volumes" "apagados"
+
+  dest="$PURGED_DIR/$(date +%Y%m%d-%H%M%S)"
+  (umask 077 && mkdir -p "$dest")
+  chmod 700 "$PURGED_DIR"
+  if [ -d "$TOFU_DIR" ]; then mv "$TOFU_DIR" "$dest/tofu"; ok "estado do OpenTofu" "movido para $dest"; fi
+  for n in $PRODUCED_SECRETS; do
+    if [ -e "$SECRETS_DIR/$n" ]; then mv "$SECRETS_DIR/$n" "$dest/"; ok "$n" "movido para $dest"; fi
+  done
+  summary
+}
+
 case "${1:-}" in
   up) cmd_up ;;
   down) cmd_down ;;
-  *) die "uso: $0 up|down" ;;
+  purge) cmd_purge ;;
+  *) die "uso: $0 up|down|purge" ;;
 esac
