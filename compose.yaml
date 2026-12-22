@@ -63,7 +63,9 @@ services:
       timeout: 3s
       retries: 12
       start_period: 5s
-    mem_limit: 128m
+    # Com cgroup v2 o cache do binário (~150 MB) conta no limite: com 128m, cada `traefik healthcheck`
+    # levava ~7 s recarregando páginas e estourava o timeout.
+    mem_limit: 256m
 
   mailpit:
     <<: *img-mailpit
