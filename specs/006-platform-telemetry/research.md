@@ -143,3 +143,41 @@ ClickHouse com volume de 5Gi. O limite de memória também vai na configuração
 - O chart usa hooks do Helm, que o Argo CD traduz. `hooks.uninstall.enabled: false`, como o próprio chart
   orienta para manifestos renderizados.
 - **A confirmar:** a ordem dos hooks e a saúde de `ClickHouseInstallation` (se faltar, customização Lua).
+
+## Notas da implementação
+
+Desvios do plano encontrados na implementação (2026-12-22):
+
+| Ponto | Plano | Feito | Motivo |
+|---|---|---|---|
+| Pré-carregamento de imagens (R9, FR-012, T004) | `cluster/images.list` importada nos nós | Não foi feito; a pessoa decidiu depois da medição | Importar não é mais rápido: PostgreSQL 27,6 s com `kind load` e 51,5 s com `docker save`, contra 32,0 s baixando direto no nó |
+| Tempo de recriação | Download das imagens como causa | `checkpoint_completion_target: "0"` no PostgreSQL | O log do primário mostrou o primeiro *checkpoint* espalhado por 209 s; a réplica só entra depois dele. A nota da spec 005 sobre o download estava errada |
+| Chart do coletor | `open-telemetry.github.io` | OCI `ghcr.io/open-telemetry/opentelemetry-helm-charts`, mesma versão 0.185.0 | O endereço resolve para `0.0.0.0` nesta rede (lista de bloqueio de DNS, pelo nome "telemetry") |
+| Borda do SigNoz | `platform/observability/` (onda 0) | `telemetry/signoz/`, na aplicação `signoz` | A rota sem o serviço deixava `platform` *Degraded* e prendia as ondas seguintes |
+| `telemetry-config` | Onda 3 | Onda 4 | A verificação dos painéis precisa dos coletores e dos dados no ar |
+| Operador do ClickHouse | Não previsto | Senha própria em `kv/platform/signoz/clickhouse-operator` | O chart traz uma senha padrão pública também para ele |
+| Senha do root do SigNoz | Letras e números | Com símbolo | O SigNoz recusa a configuração sem símbolo e não sobe |
+| Agrupamento | Processador `batch` | `sending_queue.batch` no exportador | `batch` está obsoleto na 0.167.0 |
+| Redação de texto (R4) | `transform` só em corpo de texto, eventos e nome do span | Também no JSON antes de virar mapa, nos atributos de span e de log e na mensagem de estado | `password=...` dentro de uma mensagem de log JSON escapava; a prova pegou |
+| Ordem da redação | Não definida | Valores antes de "chave: valor" | `Authorization: Bearer x` perdia só a palavra `Bearer` e deixava o token |
+| Retenção (R8) | Uma rota | `/api/v2/settings/ttl` para logs; `/api/v1/settings/ttl` para traces e métricas | A v2 responde pelos logs seja qual for o tipo pedido |
+| Lista de regras (R8) | `/api/v2/rules` | `/api/v3/rules` | A v2 não lista na v0.156.0; rota inexistente devolve HTML com 200, e o script recusa |
+| Regras e canal | Canal pelo nome | Canal pelo nome exibido (`payin: e-mail`) | Exigência da API |
+| Nome dos painéis | `payin: <nome>` como identidade | Identidade `payin-<nome>`, nome exibido `payin: <nome>` | O nome interno segue o formato DNS-1123 |
+| Agrupamento de alertas | Padrão (espera de 30 s, intervalo de 5 min) | 10 s e 1 min | Um alerta que encerrava e voltava dentro de 5 min não gerava aviso nenhum |
+| Canal de e-mail | Só o disparo | Também o encerramento (`sendResolved`) | Útil ao plantão, e mostrou os defeitos do teste |
+| Atualização do canal | Mesmo corpo da criação | Só `config` | A API recusa `name` e `displayName` no `PUT` com 400 |
+
+Limites conhecidos:
+
+- **Avaliação de alertas:** o SigNoz avalia uma janela que termina cerca de 2 minutos antes de agora. Foi mantido,
+  porque evita alarme falso com métrica atrasada.
+- **Atraso de consumo do Kafka:** o painel fica vazio enquanto não houver grupo consumidor. Foi provado com um grupo
+  temporário (15 de 15 consultas com dados).
+- **Falsos positivos da redação:** um número solto com 14 a 16 dígitos e prefixo de cartão é trocado por `****`.
+
+- **Estado das regras depois de um reinício:** a lista de regras responde `inactive` até a primeira avaliação, mesmo com o
+  alerta aberto. O `task telemetry:alert-test` usa o histórico da regra.
+- **Encerramento exige dado novo:** se a métrica some, a regra continua ativa. O teste zera a métrica por 2 min.
+
+MRs no `gitops`: !16 a !28.
