@@ -26,7 +26,9 @@ probe_job() {
 signoz_forward() {
   local log i port
   log="$(mktemp)"
-  k -n observability port-forward svc/signoz :8080 >"$log" 2>&1 &
+  # kubectl direto, sem a função k: o kill no fim precisa atingir o processo, não um subshell. O túnel
+  # dá acesso de administrador ao SigNoz e não pode sobrar.
+  kubectl --context "$KUBE_CONTEXT" -n observability port-forward svc/signoz :8080 >"$log" 2>&1 &
   FORWARD_PID=$!
   for ((i = 0; i < 20; i++)); do
     port="$(sed -nE 's/^Forwarding from 127\.0\.0\.1:([0-9]+).*/\1/p' "$log")"
