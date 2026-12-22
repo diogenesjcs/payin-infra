@@ -1,0 +1,19 @@
+# Usuários de teste do realm corp (spec 003, Clarifications). Fonte única, lida pelos módulos
+# tofu/keycloak e tofu/gitlab. Senhas em ~/.payin/secrets/keycloak-<nome>-password, nunca aqui.
+# O domínio payin.test é reservado (RFC 2606); os e-mails do GitLab vão para o Mailpit.
+users:
+  - username: teste-dev
+    email: teste-dev@payin.test
+    first_name: Teste
+    last_name: Dev
+    groups: [payin-devs]
+  - username: teste-oncall
+    email: teste-oncall@payin.test
+    first_name: Teste
+    last_name: Oncall
+    groups: [payin-devs, payin-oncall]
+  - username: teste-admin
+    email: teste-admin@payin.test
+    first_name: Teste
+    last_name: Admin
+    groups: [platform-admins]
