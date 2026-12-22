@@ -7,12 +7,6 @@ networking:
   # API fixa em loopback: o kubeconfig não muda ao religar o cluster.
   apiServerAddress: "127.0.0.1"
   apiServerPort: 6443
-# O Docker Desktop desta estação roda com cgroup v1 (kernel do WSL 5.15) e o kubelet 1.37 recusa
-# cgroup v1 por padrão. Passar o WSL para cgroup v2 é mudança de máquina; até lá, a recusa sai.
-kubeadmConfigPatches:
-  - |
-    kind: KubeletConfiguration
-    failCgroupV1: false
 nodes:
   - role: control-plane
     image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
