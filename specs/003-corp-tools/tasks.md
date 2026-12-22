@@ -83,7 +83,7 @@ comandos. Cada história termina com a execução deles.
 
 **Independent Test**: cenários US3 do quickstart
 
-- [ ] T020 [US3] Rodar os cenários US3 por comando; pedir à pessoa o login no navegador (US3-1 a US3-4, OIDC do OpenBao) e registrar os resultados
+- [X] T020 [US3] Rodar os cenários US3 por comando; pedir à pessoa o login no navegador (US3-1 a US3-4, OIDC do OpenBao) e registrar os resultados
 
 ---
 
@@ -92,7 +92,7 @@ comandos. Cada história termina com a execução deles.
 - [X] T021 [P] README: ordem dos comandos do bloco, `vault:init` uma vez, abertura automática só local, login de teste, `down:purge` e `~/.payin/purged/`, solução de problemas (FR-020)
 - [X] T022 Medir SC-004 e SC-005 e registrar os números no PR e na issue
 - [X] T023 [P] Conferir SC-006 (`git ls-files`, `docker inspect`, saídas)
-- [ ] T024 Marcar a 003 como entregue em `specs/README.md` e o `Status` da spec
+- [X] T024 Marcar a 003 como entregue em `specs/README.md` e o `Status` da spec
 
 ---
 
