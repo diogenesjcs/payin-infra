@@ -58,3 +58,13 @@ tasks:
     interactive: true
     cmds:
       - ./scripts/corp.sh purge
+
+  tofu:plan:
+    desc: Mostra as mudanças dos módulos OpenTofu (keycloak, openbao, gitlab), sem aplicar
+    cmds:
+      - ./scripts/tofu.sh plan
+
+  tofu:apply:
+    desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab); estado em ~/.payin/tofu
+    cmds:
+      - ./scripts/tofu.sh apply
