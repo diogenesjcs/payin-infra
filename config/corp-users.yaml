@@ -17,3 +17,9 @@ users:
     first_name: Teste
     last_name: Admin
     groups: [platform-admins]
+  # Autenticada, mas sem grupo: só para o cenário negativo do SigNoz (spec 006, US3-3).
+  - username: teste-externo
+    email: teste-externo@payin.test
+    first_name: Teste
+    last_name: Externo
+    groups: []
