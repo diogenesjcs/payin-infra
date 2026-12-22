@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# task cluster:up | cluster:stop: cluster kind local ligado ao plano corporativo.
+# task cluster:up | cluster:stop | cluster:recreate: cluster kind local ligado ao plano corporativo.
+# cluster.sh delete apaga o cluster sem perguntar (usado pelo corp.sh purge, que já confirmou).
 # Contrato: specs/004-cluster-gitops/contracts/cli.md (research R2 a R6).
 set -euo pipefail
 
@@ -254,8 +255,38 @@ cmd_stop() {
   summary
 }
 
+cluster_delete() {
+  if cluster_exists; then
+    kind delete cluster --name "$CLUSTER_NAME" >/dev/null 2>&1
+    ok "kind" "cluster $CLUSTER_NAME apagado"
+  else
+    ok "kind" "sem cluster $CLUSTER_NAME"
+  fi
+}
+
+# Apaga e sobe de novo a partir do gitops; o plano corporativo não é tocado (FR-013).
+cmd_recreate() {
+  local answer="${CONFIRM:-}"
+  printf 'Apaga o cluster %s (nós e tudo o que roda nele) e sobe de novo a partir do gitops.\n' "$CLUSTER_NAME"
+  if [ -z "$answer" ]; then
+    if [ -t 0 ]; then read -r -p 'Digite payin-cluster para confirmar: ' answer || true
+    else read -r answer || true; fi
+  fi
+  [ "$answer" = "payin-cluster" ] || die "confirmação não recebida; nada foi apagado"
+  section "recriação"
+  cluster_delete
+  cmd_up
+}
+
+cmd_delete() {
+  section "cluster"
+  cluster_delete
+}
+
 case "${1:-}" in
   up) cmd_up ;;
   stop) cmd_stop ;;
-  *) die "uso: $0 up|stop" ;;
+  recreate) cmd_recreate ;;
+  delete) cmd_delete ;;
+  *) die "uso: $0 up|stop|recreate|delete" ;;
 esac

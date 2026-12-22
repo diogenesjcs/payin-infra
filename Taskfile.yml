@@ -65,24 +65,30 @@ tasks:
     cmds:
       - ./scripts/cluster.sh stop
 
+  cluster:recreate:
+    desc: Apaga e recria o cluster a partir do gitops (pede confirmação; CONFIRM=payin-cluster para não interativo)
+    interactive: true
+    cmds:
+      - ./scripts/cluster.sh recreate
+
   vault:init:
     desc: Inicializa o OpenBao uma única vez e grava chave e token em ~/.payin/secrets
     cmds:
       - ./scripts/vault.sh init
 
   down:purge:
-    desc: Apaga os volumes do plano corporativo (pede confirmação; CONFIRM=payin-corp para não interativo)
+    desc: Apaga o cluster e os volumes do plano corporativo (pede confirmação; CONFIRM=payin-corp para não interativo)
     interactive: true
     cmds:
       - ./scripts/corp.sh purge
 
   tofu:plan:
-    desc: Mostra as mudanças dos módulos OpenTofu (keycloak, openbao, gitlab), sem aplicar
+    desc: Mostra as mudanças dos módulos OpenTofu (keycloak, openbao, gitlab e cluster, se existir), sem aplicar
     cmds:
       - ./scripts/tofu.sh plan
 
   tofu:apply:
-    desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab); estado em ~/.payin/tofu
+    desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab e cluster, se existir); estado em ~/.payin/tofu
     cmds:
       - ./scripts/tofu.sh apply
 

@@ -153,6 +153,7 @@ cmd_purge() {
   local vols answer="${CONFIRM:-}" dest n
   vols="$(docker volume ls -q --filter label=com.docker.compose.project=payin-corp | paste -sd ' ')"
   printf 'Apaga contêineres e volumes do projeto payin-corp: %s\n' "${vols:-(nenhum volume)}"
+  printf 'Apaga também o cluster kind %s (spec 004, FR-013)\n' "$CLUSTER_NAME"
   printf 'Move para %s/<data-hora>/: %s e %s\n' "$PURGED_DIR" "$TOFU_DIR" "$PRODUCED_SECRETS"
   if [ -z "$answer" ]; then
     if [ -t 0 ]; then
@@ -162,6 +163,9 @@ cmd_purge() {
     fi
   fi
   [ "$answer" = "payin-corp" ] || die "confirmação não recebida; nada foi apagado"
+
+  # O cluster depende do cofre e do GitLab que vão embora (o estado de tofu/cluster sai com o resto).
+  "$REPO_ROOT/scripts/cluster.sh" delete | grep -E '^(✔|✘)'
 
   docker compose --profile test down -v --remove-orphans
   ok "volumes" "apagados"

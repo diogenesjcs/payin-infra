@@ -68,7 +68,7 @@ Atalhos usados abaixo: `K="kubectl --context kind-payin"`, `B="bao"` com `BAO_AD
 | Cenário | Comando | Esperado |
 |---|---|---|
 | US6-1 | `time CONFIRM=payin-cluster task cluster:recreate` | < 15 min, todas `Synced Healthy` |
-| US6-2 | durante o anterior, laço de `curl` em `https://gitlab.localtest.me/-/health` | sempre `200` |
+| US6-2 | durante o anterior, laço de `curl` em `https://gitlab.localtest.me/users/sign_in` | sempre `200` (o `/-/health` só responde 200 a IPs de monitoramento) |
 | US6-3 | com aprovação: `CONFIRM=payin-corp task down:purge && time (task up && task vault:init && task tofu:apply && task cluster:up)` | tudo de volta; `gitops` com o conteúdo do GitHub |
 | SC-005 | `docker stats --no-stream` dos contêineres `payin-*` | registrado no roadmap |
 | SC-006 | `git ls-files`, `docker inspect`, saídas, `gitops` | nenhum valor de segredo |
