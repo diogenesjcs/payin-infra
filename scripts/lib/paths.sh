@@ -17,3 +17,10 @@ export CAROOT="$CA_DIR"
 secret_names() {
   grep -vE '^[[:space:]]*(#|$)' "$SECRETS_LIST" | tr -d ' \t\r' | grep -v '^$'
 }
+
+# Estado do OpenTofu e descarte do down:purge (spec 003, research R8 e R15).
+TOFU_DIR="$PAYIN_HOME/tofu"
+PURGED_DIR="$PAYIN_HOME/purged"
+
+# Segredos produzidos pelas ferramentas, fora de config/secrets.list (spec 003, research R2).
+PRODUCED_SECRETS="openbao-unseal-key openbao-root-token gitlab-admin-token"
