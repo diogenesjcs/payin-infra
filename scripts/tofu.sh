@@ -68,6 +68,8 @@ run_module() {
   # Puma do GitLab roda com 4 threads; criar projetos em paralelo ocupa todas e o hook pre-receive
   # do commit do README não consegue chamar a API interna (projeto nasce vazio).
   [ "$m" = gitlab ] && args+=(-parallelism=2)
+  # task data:rotate: troca uma senha de dados (spec 005, research R3).
+  [ "$cmd" = apply ] && [ "$m" = openbao ] && [ -n "${TOFU_REPLACE:-}" ] && args+=("-replace=$TOFU_REPLACE")
   if ! tofu -chdir="tofu/$m" "$cmd" "${args[@]}" >> "$log" 2>&1; then
     fail "$m" "$cmd falhou:"; grep -E '^(Error|│)' "$log" | tail -30; return 1
   fi
