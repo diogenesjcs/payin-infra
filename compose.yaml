@@ -153,6 +153,24 @@ services:
       start_period: 120s
     mem_limit: 1g
 
+  openbao:
+    <<: *img-openbao
+    restart: unless-stopped
+    # O entrypoint da imagem passa -config=/openbao/config ao subcomando server (research R7).
+    command: server
+    volumes:
+      - ./openbao/config.hcl:/openbao/config/config.hcl:ro
+      - openbao-data:/openbao/file
+    networks: [payin-corp]
+    healthcheck:
+      # Saudável quando responde, aberto ou não: a abertura é do scripts/corp.sh.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8200/v1/sys/health?uninitcode=200&sealedcode=200&standbyok=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    mem_limit: 256m
+
   # Sonda de teste: docker compose run --rm probe --cacert /etc/payin/ca.pem https://...
   probe:
     <<: *img-curl
@@ -168,6 +186,7 @@ networks:
 volumes:
   mailpit-data:
   keycloak-db-data:
+  openbao-data:
 
 # Segredos do compose com origem environment (research R1): o scripts/corp.sh exporta
 # PAYIN_SECRET_<NOME> a partir de ~/.payin/secrets/<nome> só para o processo do compose.
