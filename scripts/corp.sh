@@ -10,9 +10,12 @@ source "$REPO_ROOT/scripts/lib/output.sh"
 source "$REPO_ROOT/scripts/lib/paths.sh"
 # shellcheck source=lib/ports.sh
 source "$REPO_ROOT/scripts/lib/ports.sh"
+# shellcheck source=lib/compose-env.sh
+source "$REPO_ROOT/scripts/lib/compose-env.sh"
 cd "$REPO_ROOT"
 
 EDGE_PORTS="80 443"
+CORP_PORTS="$EDGE_PORTS 2222"
 WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-90}"
 RENEW_BEFORE=2592000   # 30 dias, em segundos
 
@@ -39,11 +42,11 @@ preflight() {
   if [ -f "$CA_CERT" ] && [ -f "$CA_KEY" ]; then ok "CA local" "presente"; else fail "CA local" "ausente — rode task ca:init"; fi
 
   if traefik_running; then
-    ok "portas $EDGE_PORTS" "já com a borda deste projeto"
+    ok "portas $CORP_PORTS" "já com o plano deste projeto"
   else
     ports_scan
     local p busy
-    for p in $EDGE_PORTS; do
+    for p in $CORP_PORTS; do
       busy="$(port_busy "$p")"
       if [ -z "$busy" ]; then ok "porta $p" "livre"; else fail "porta $p" "ocupada ($busy)"; fi
     done
@@ -87,6 +90,7 @@ cmd_up() {
   local was_running=0
   if traefik_running; then was_running=1; fi
   section "compose"
+  compose_env
   if ! docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT"; then
     fail "serviços" "não ficaram saudáveis em ${WAIT_TIMEOUT}s; contêineres mantidos para diagnóstico"
     docker compose ps -a --format 'table {{.Service}}\t{{.Status}}'
@@ -97,6 +101,7 @@ cmd_up() {
   # O Traefik não relê o certificado padrão sozinho: reinicia se ele mudou com a borda no ar.
   if [ "$EDGE_CERT_ISSUED" -eq 1 ] && [ "$was_running" -eq 1 ]; then
     docker compose restart traefik >/dev/null
+    compose_env
     docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" traefik >/dev/null
   fi
   ok "serviços" "$(docker compose ps --format '{{.Service}}' | sort | paste -sd ' ')"
