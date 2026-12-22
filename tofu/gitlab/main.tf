@@ -27,11 +27,12 @@ resource "gitlab_group" "payin" {
   visibility_level = "internal"
 
   # main protegida em todos os projetos do grupo: sem push direto nem force push; merge por MR.
+  # O push inicial fica liberado: sem ele, nem o README de initialize_with_readme é gravado.
   default_branch_protection_defaults {
     allowed_to_push            = ["no one"]
     allow_force_push           = false
     allowed_to_merge           = ["developer"]
-    developer_can_initial_push = false
+    developer_can_initial_push = true
   }
 }
 
@@ -46,7 +47,7 @@ resource "gitlab_group" "sub" {
     allowed_to_push            = ["no one"]
     allow_force_push           = false
     allowed_to_merge           = ["developer"]
-    developer_can_initial_push = false
+    developer_can_initial_push = true
   }
 }
 
