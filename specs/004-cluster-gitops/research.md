@@ -148,3 +148,18 @@ Majors com menos de 30 dias ficam para a próxima atualização (Fn.0 da fase se
 Três nós do kind com os componentes ~1,5 GiB; Argo CD ~500 MiB; Envoy Gateway + Envoy ~200 MiB;
 cert-manager ~100 MiB; External Secrets ~100 MiB; Runner ~60 MiB. Total do cluster ~2,5 GiB, somando
 ~6 GiB com o plano corporativo. Medido e registrado no fechamento (SC-005).
+
+## Notas da implementação (2026-12-22)
+
+Diferenças em relação ao planejado, todas medidas nos cenários do quickstart:
+
+| Ponto | Planejado | Implementado | Por quê |
+|---|---|---|---|
+| WSL | Sem requisito de versão | WSL 3.x (kernel 6.x, cgroup v2), atualizado com aprovação | No WSL 2.2 (kernel 5.15) o kindnet não aplica NetworkPolicy (nftables "operation not supported") e o kubelet 1.37 recusa cgroup v1 |
+| Traefik | `mem_limit` 128m | 256m | Com cgroup v2 o cache do binário conta no limite e o healthcheck estourava o tempo |
+| CA para ESO e Argo CD (R5, R6) | `ConfigMap` assumido depois por `ExternalSecret`; `rootCA` no `oidc.config` | `ConfigMap`s `payin-ca` e `argocd-tls-certs-cm` criados pelo `cluster.sh` a cada subida; o servidor do Argo CD monta a CA em `/etc/ssl/certs` | A CA é da estação e o `gitops` é público: nada dela entra no Git. Runner e cert-manager leem de `kv/platform/ca` |
+| Reconciliação do Argo CD | Padrão (120 s) | 60 s | Com o padrão, MR → cluster levou 333 s, acima dos 5 min do US2-2; com 60 s, 150 s |
+| Exemplo de `payin-dev` | Criado pelo teste | `kv/dev/exemplo` semeado pelo `tofu/openbao` (mudanças ignoradas) | Sem o caminho, o `ExternalSecret` fica com erro e o `cluster:up` não termina |
+| Import do `gitops` (R9) | `import_url` | Também `import_sources = ["git"]` na instância e `initialize_with_readme` nulo no import | O GitLab vem com import por URL desligado (403); o provider recusa os dois atributos juntos |
+| Chart do Envoy Gateway | — | Repositório OCI declarado no `gitops` (`apps/repo-envoyproxy.yaml`, sem credencial) | O Argo CD precisa do repositório OCI registrado |
+| Login de administrador | `admin.enabled: false` depois do SSO | Desligado desde a primeira sincronização da aplicação `argocd` | O SSO funcionou na primeira sincronização |
