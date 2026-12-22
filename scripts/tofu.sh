@@ -58,11 +58,22 @@ run_module() {
   if ! tofu -chdir="tofu/$m" "$cmd" "${args[@]}" >> "$log" 2>&1; then
     fail "$m" "$cmd falhou:"; grep -E '^(Error|│)' "$log" | tail -30; return 1
   fi
-  if grep -q 'No changes\.' "$log"; then
-    ok "$m" "No changes"
-  else
-    ok "$m" "$(grep -oE 'Apply complete! .*|Plan: .*' "$log" | tail -1)"
+  local msg="No changes" rc=0
+  grep -q 'No changes\.' "$log" || msg="$(grep -oE 'Apply complete! .*|Plan: .*' "$log" | tail -1)"
+  # O provider do GitLab omite valores falsos na criação de gitlab_application_settings (só os
+  # envia na atualização): se o apply deixou diferença, um segundo passe converge.
+  if [ "$cmd" = apply ] && [ "$m" = gitlab ]; then
+    tofu -chdir="tofu/$m" plan -detailed-exitcode -input=false -no-color -parallelism=2 >> "$log" 2>&1 || rc=$?
+    if [ "$rc" -eq 2 ]; then
+      if ! tofu -chdir="tofu/$m" apply "${args[@]}" >> "$log" 2>&1; then
+        fail "$m" "segundo passe falhou:"; grep -E '^(Error|│)' "$log" | tail -30; return 1
+      fi
+      msg="$msg (+ segundo passe: $(grep -oE 'Apply complete! .*' "$log" | tail -1))"
+    elif [ "$rc" -ne 0 ]; then
+      fail "$m" "plan de conferência falhou:"; grep -E '^(Error|│)' "$log" | tail -30; return 1
+    fi
   fi
+  ok "$m" "$msg"
 }
 
 main() {
