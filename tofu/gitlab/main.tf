@@ -69,11 +69,52 @@ resource "gitlab_project" "platform" {
 
 # Administradores: membros de platform-admins, pré-criados e ligados ao SSO pelo e-mail (research R5).
 resource "gitlab_user" "admin" {
-  for_each          = local.admins
-  name              = "${each.value.first_name} ${each.value.last_name}"
-  username          = each.key
-  email             = each.value.email
-  is_admin          = true
-  skip_confirmation = true
+  for_each              = local.admins
+  name                  = "${each.value.first_name} ${each.value.last_name}"
+  username              = each.key
+  email                 = each.value.email
+  is_admin              = true
+  skip_confirmation     = true
   force_random_password = true
+}
+
+# --- Cluster local (spec 004, research R5 e R8). Credenciais vão direto para o OpenBao.
+
+provider "vault" {
+  address          = "https://vault.localtest.me"
+  token            = trimspace(file("${local.secrets}/openbao-root-token"))
+  skip_child_token = true
+}
+
+# Leitura do gitops pelo Argo CD.
+resource "gitlab_project_deploy_token" "argocd" {
+  project  = gitlab_project.platform["gitops"].id
+  name     = "argocd"
+  username = "argocd"
+  scopes   = ["read_repository"]
+}
+
+resource "vault_kv_secret_v2" "argocd_repo" {
+  mount = "kv"
+  name  = "platform/argocd/repo"
+  data_json = jsonencode({
+    username = gitlab_project_deploy_token.argocd.username
+    password = gitlab_project_deploy_token.argocd.token
+  })
+}
+
+# Runner da instância com executor Kubernetes (ADR-0006); jobs sem tag também rodam nele.
+resource "gitlab_user_runner" "kind" {
+  runner_type = "instance_type"
+  description = "kind payin (executor kubernetes)"
+  tag_list    = ["kubernetes"]
+  untagged    = true
+}
+
+resource "vault_kv_secret_v2" "runner_token" {
+  mount = "kv"
+  name  = "platform/gitlab-runner/token"
+  data_json = jsonencode({
+    value = gitlab_user_runner.kind.token
+  })
 }

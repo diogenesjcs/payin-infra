@@ -7,5 +7,10 @@ terraform {
       source  = "gitlabhq/gitlab"
       version = "19.7.0"
     }
+    # Grava no OpenBao as credenciais que cria (spec 004, research R5 e R8).
+    vault = {
+      source  = "hashicorp/vault"
+      version = "5.14.0"
+    }
   }
 }
