@@ -12,11 +12,14 @@ source "$REPO_ROOT/scripts/lib/paths.sh"
 source "$REPO_ROOT/scripts/lib/ports.sh"
 # shellcheck source=lib/compose-env.sh
 source "$REPO_ROOT/scripts/lib/compose-env.sh"
+# shellcheck source=lib/openbao.sh
+source "$REPO_ROOT/scripts/lib/openbao.sh"
 cd "$REPO_ROOT"
 
 EDGE_PORTS="80 443"
 CORP_PORTS="$EDGE_PORTS 2222"
-WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-90}"
+# A primeira subida do GitLab leva minutos (spec 003, research R14).
+WAIT_TIMEOUT="${CORP_WAIT_TIMEOUT:-900}"
 RENEW_BEFORE=2592000   # 30 dias, em segundos
 
 traefik_running() {
@@ -84,6 +87,27 @@ edge_cert() {
   fi
 }
 
+# Abre o OpenBao quando inicializado e fechado (FR-007; research R7).
+vault_unseal() {
+  section "OpenBao"
+  local st
+  if ! st="$(bao_seal_status)"; then
+    fail "OpenBao" "não responde em $BAO_URL"
+    return
+  fi
+  if [ "$(jq -r .initialized <<<"$st")" != true ]; then
+    ok "OpenBao" "não inicializado — rode task vault:init (uma vez)"
+  elif [ "$(jq -r .sealed <<<"$st")" != true ]; then
+    ok "OpenBao" "aberto"
+  elif [ ! -s "$BAO_UNSEAL_KEY_FILE" ]; then
+    fail "OpenBao" "fechado e sem chave em $BAO_UNSEAL_KEY_FILE; sem ela, só task down:purge recupera"
+  elif bao_unseal; then
+    ok "OpenBao" "aberto com a chave local"
+  else
+    fail "OpenBao" "a chave local não abriu o cofre"
+  fi
+}
+
 cmd_up() {
   preflight
   edge_cert
@@ -105,6 +129,7 @@ cmd_up() {
     docker compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" traefik >/dev/null
   fi
   ok "serviços" "$(docker compose ps --format '{{.Service}}' | sort | paste -sd ' ')"
+  vault_unseal
   summary
 }
 
