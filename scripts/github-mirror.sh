@@ -50,6 +50,15 @@ else
   ok "deploy key" "registrada com escrita"
 fi
 
+# Chaves de espelhos anteriores (o GitLab gera outra a cada criação do espelho, como depois de um
+# down:purge) não servem mais e não devem continuar com escrita.
+stale="$(gh api "repos/$repo/keys" | jq -r --arg t "$KEY_TITLE" --arg k "$material" \
+  '.[] | select(.title == $t and .key != $k) | .id')"
+for id in $stale; do
+  gh api -X DELETE "repos/$repo/keys/$id" >/dev/null
+  ok "deploy key antiga" "id $id removida"
+done
+
 # Dispara a primeira sincronização (as seguintes acontecem a cada push na main).
 gitlab "/projects/$GITOPS/remote_mirrors/$mirror/sync" -X POST >/dev/null 2>&1 || true
 ok "sincronização" "pedida"

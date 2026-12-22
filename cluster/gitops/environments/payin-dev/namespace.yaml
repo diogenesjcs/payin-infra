@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: payin-dev
-  labels:
-    payin.io/environment: dev
-    payin.io/owner: plataforma
