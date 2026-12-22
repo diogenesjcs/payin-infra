@@ -13,6 +13,8 @@ source "$REPO_ROOT/scripts/lib/output.sh"
 source "$REPO_ROOT/scripts/lib/paths.sh"
 # shellcheck source=lib/openbao.sh
 source "$REPO_ROOT/scripts/lib/openbao.sh"
+# shellcheck source=lib/github.sh
+source "$REPO_ROOT/scripts/lib/github.sh"
 cd "$REPO_ROOT"
 
 MODULES="keycloak openbao gitlab"
@@ -87,6 +89,24 @@ run_module() {
   ok "$m" "$msg"
 }
 
+# Espelho e import do gitops só quando o payin-gitops existe (spec 004, research R9). Sem resposta
+# do GitHub não aplica nada: o espelho sumiria do estado.
+gitops_github_vars() {
+  local rc=0
+  github_gitops_exists || rc=$?
+  case "$rc" in
+    0)
+      TF_VAR_github_owner="$(github_owner)"
+      TF_VAR_github_host_keys="$(curl -sS --fail --max-time 10 https://api.github.com/meta | jq -c '.ssh_keys')" \
+        || { fail "payin-gitops" "sem as chaves SSH de api.github.com/meta"; return 1; }
+      export TF_VAR_github_owner TF_VAR_github_host_keys
+      ok "payin-gitops" "existe: espelho e import ligados"
+      ;;
+    1) ok "payin-gitops" "não existe: sem espelho" ;;
+    *) fail "payin-gitops" "GitHub não respondeu; nada aplicado no gitlab"; return 1 ;;
+  esac
+}
+
 main() {
   local cmd="$1" m modules
   shift
@@ -96,7 +116,10 @@ main() {
   TF_VAR_state_passphrase="$(cat "$SECRETS_DIR/tofu-state-passphrase")"
   export TF_VAR_state_passphrase
   for m in $modules; do
-    if [ "$m" = gitlab ]; then "$REPO_ROOT/scripts/gitlab-token.sh" ensure; fi
+    if [ "$m" = gitlab ]; then
+      "$REPO_ROOT/scripts/gitlab-token.sh" ensure
+      gitops_github_vars || { summary || true; exit 1; }
+    fi
     if [ "$m" = cluster ]; then
       TF_VAR_kubernetes_ca_pem="$(cluster_ca)" || true
       [ -n "${TF_VAR_kubernetes_ca_pem:-}" ] || { fail cluster "sem CA do contexto $KUBE_CONTEXT no kubeconfig"; summary || true; exit 1; }

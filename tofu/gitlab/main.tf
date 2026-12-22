@@ -52,19 +52,27 @@ resource "gitlab_group" "sub" {
 }
 
 resource "gitlab_project" "platform" {
-  for_each               = local.platform_projects
-  name                   = each.key
-  path                   = each.key
-  namespace_id           = gitlab_group.sub["platform"].id
-  visibility_level       = "internal"
-  initialize_with_readme = true
-  default_branch         = "main"
+  for_each         = local.platform_projects
+  name             = each.key
+  path             = each.key
+  namespace_id     = gitlab_group.sub["platform"].id
+  visibility_level = "internal"
+  default_branch   = "main"
+
+  # O gitops volta do payin-gitops quando ele existe (FR-012); os outros nascem com README.
+  initialize_with_readme = !(each.key == "gitops" && local.gitops_github != "")
+  import_url             = each.key == "gitops" && local.gitops_github != "" ? "https://${local.gitops_github}" : null
 
   # ADR-0027: merge por MR com squash. Pipeline obrigatório: ligado pelo bloco que trouxer o pipeline.
   merge_method                          = "merge"
   squash_option                         = "always"
   only_allow_merge_if_pipeline_succeeds = false
   remove_source_branch_after_merge      = true
+
+  # Valem só na criação: uma falha ao consultar o GitHub nunca recria um projeto existente.
+  lifecycle {
+    ignore_changes = [initialize_with_readme, import_url]
+  }
 }
 
 # Administradores: membros de platform-admins, pré-criados e ligados ao SSO pelo e-mail (research R5).
@@ -117,4 +125,45 @@ resource "vault_kv_secret_v2" "runner_token" {
   data_json = jsonencode({
     value = gitlab_user_runner.kind.token
   })
+}
+
+# --- Espelho do gitops no GitHub (spec 004, FR-011, FR-012; research R9)
+
+variable "github_owner" {
+  description = "Dono do payin-gitops no GitHub quando o repositório existe (o tofu.sh confere); vazio desliga espelho e import"
+  type        = string
+  default     = ""
+}
+
+variable "github_host_keys" {
+  description = "Chaves SSH do github.com (api.github.com/meta), lidas pelo tofu.sh"
+  type        = list(string)
+  default     = []
+}
+
+locals {
+  gitops_github = var.github_owner == "" ? "" : "github.com/${var.github_owner}/payin-gitops.git"
+}
+
+# Só ramos protegidos (a main); a chave é gerada pelo GitLab e a parte pública vira deploy key com
+# escrita no payin-gitops (scripts/github-mirror.sh).
+resource "gitlab_project_push_mirror" "gitops" {
+  count                   = local.gitops_github == "" ? 0 : 1
+  project                 = gitlab_project.platform["gitops"].id
+  url                     = "ssh://git@${local.gitops_github}"
+  auth_method             = "ssh_public_key"
+  host_keys               = var.github_host_keys
+  only_protected_branches = true
+  keep_divergent_refs     = false
+}
+
+data "gitlab_project_mirror_public_key" "gitops" {
+  count      = length(gitlab_project_push_mirror.gitops)
+  project_id = gitlab_project.platform["gitops"].id
+  mirror_id  = gitlab_project_push_mirror.gitops[0].mirror_id
+}
+
+output "gitops_mirror_public_key" {
+  description = "Chave pública do espelho, para a deploy key do payin-gitops"
+  value       = one(data.gitlab_project_mirror_public_key.gitops[*].public_key)
 }
