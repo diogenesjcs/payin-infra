@@ -261,7 +261,9 @@ services:
       - ${HOME}/.payin/ca/rootCA.pem:/etc/payin/ca.pem:ro
     networks: [payin-corp]
     healthcheck:
-      test: ["CMD", "/opt/gitlab/bin/gitlab-healthcheck", "--fail", "--max-time", "10"]
+      # gitlab-healthcheck sai 0 enquanto o rc não existe e o rc nasce no meio do reconfigure,
+      # que ainda reinicia Puma e Workhorse: só saudável com rc presente e reconfigure encerrado.
+      test: ["CMD-SHELL", "test -f /opt/gitlab/etc/gitlab-healthcheck-rc && ! pgrep -f '[c]inc-client|[c]hef-client' >/dev/null && /opt/gitlab/bin/gitlab-healthcheck --fail --silent --max-time 10 >/dev/null"]
       interval: 15s
       timeout: 10s
       retries: 10
