@@ -54,7 +54,11 @@ run_module() {
   if ! tofu -chdir="tofu/$m" "$cmd" "${args[@]}" >> "$log" 2>&1; then
     fail "$m" "$cmd falhou:"; grep -E '^(Error|│)' "$log" | tail -30; return 1
   fi
-  ok "$m" "$(grep -oE 'No changes\.|Apply complete! .*|Plan: .*' "$log" | tail -1)"
+  if grep -q 'No changes\.' "$log"; then
+    ok "$m" "No changes"
+  else
+    ok "$m" "$(grep -oE 'Apply complete! .*|Plan: .*' "$log" | tail -1)"
+  fi
 }
 
 main() {
