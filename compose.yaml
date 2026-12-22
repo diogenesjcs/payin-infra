@@ -171,6 +171,94 @@ services:
       start_period: 5s
     mem_limit: 256m
 
+  gitlab:
+    <<: *img-gitlab
+    restart: unless-stopped
+    shm_size: 256m
+    # SSH só em loopback (FR-019); HTTP e registry saem pela borda.
+    ports:
+      - "127.0.0.1:2222:22"
+    # Configuração do Omnibus (research R3 e R5). Segredos lidos de /run/secrets no reconfigure.
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://gitlab.localtest.me'
+        registry_external_url 'https://registry.localtest.me'
+
+        # TLS terminado na borda (ADR-0037)
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        nginx['proxy_set_headers'] = { 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Ssl' => 'on' }
+        nginx['real_ip_trusted_addresses'] = ['172.16.0.0/12']
+        nginx['real_ip_header'] = 'X-Forwarded-For'
+        nginx['real_ip_recursive'] = 'on'
+        registry_nginx['listen_port'] = 5050
+        registry_nginx['listen_https'] = false
+        registry_nginx['proxy_set_headers'] = { 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Ssl' => 'on' }
+        gitlab_rails['trusted_proxies'] = ['172.16.0.0/12']
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+
+        # Memória (ADR-0005, FR-003)
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+        gitlab_kas['enable'] = false
+        gitlab_pages['enable'] = false
+        gitlab_rails['usage_ping_enabled'] = false
+
+        # Root inicial (vale só na primeira inicialização do volume)
+        gitlab_rails['initial_root_password'] = File.read('/run/secrets/gitlab-root-password').strip
+
+        # E-mail para o Mailpit
+        gitlab_rails['smtp_enable'] = true
+        gitlab_rails['smtp_address'] = 'mailpit'
+        gitlab_rails['smtp_port'] = 1025
+        gitlab_rails['smtp_tls'] = false
+        gitlab_rails['smtp_enable_starttls_auto'] = false
+        gitlab_rails['gitlab_email_from'] = 'gitlab@payin.test'
+
+        # SSO pelo realm corp (research R5). Administradores: pré-criados pelo tofu/gitlab.
+        gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
+        gitlab_rails['omniauth_block_auto_created_users'] = false
+        gitlab_rails['omniauth_auto_link_user'] = ['openid_connect']
+        gitlab_rails['omniauth_providers'] = [{
+          name: 'openid_connect',
+          label: 'Keycloak',
+          args: {
+            name: 'openid_connect',
+            scope: ['openid', 'profile', 'email'],
+            response_type: 'code',
+            issuer: 'https://sso.localtest.me/realms/corp',
+            discovery: true,
+            client_auth_method: 'basic',
+            uid_field: 'preferred_username',
+            pkce: true,
+            client_options: {
+              identifier: 'gitlab',
+              secret: File.read('/run/secrets/oidc-gitlab-client-secret').strip,
+              redirect_uri: 'https://gitlab.localtest.me/users/auth/openid_connect/callback'
+            }
+          }
+        }]
+    secrets:
+      - source: gitlab-root-password
+        mode: 0400
+      - source: oidc-gitlab-client-secret
+        mode: 0400
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+      # O Omnibus acrescenta a CA local ao seu pacote no reconfigure (research R4).
+      - ${HOME}/.payin/ca/rootCA.pem:/etc/gitlab/trusted-certs/payin-ca.crt:ro
+    networks: [payin-corp]
+    healthcheck:
+      test: ["CMD", "/opt/gitlab/bin/healthcheck"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 600s
+    mem_limit: 4g
+
   # Sonda de teste: docker compose run --rm probe --cacert /etc/payin/ca.pem https://...
   probe:
     <<: *img-curl
@@ -187,6 +275,9 @@ volumes:
   mailpit-data:
   keycloak-db-data:
   openbao-data:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
 
 # Segredos do compose com origem environment (research R1): o scripts/corp.sh exporta
 # PAYIN_SECRET_<NOME> a partir de ~/.payin/secrets/<nome> só para o processo do compose.
@@ -195,3 +286,7 @@ secrets:
     environment: PAYIN_SECRET_KEYCLOAK_DB_PASSWORD
   keycloak-admin-password:
     environment: PAYIN_SECRET_KEYCLOAK_ADMIN_PASSWORD
+  gitlab-root-password:
+    environment: PAYIN_SECRET_GITLAB_ROOT_PASSWORD
+  oidc-gitlab-client-secret:
+    environment: PAYIN_SECRET_OIDC_GITLAB_CLIENT_SECRET
