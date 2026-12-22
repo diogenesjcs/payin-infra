@@ -16,6 +16,9 @@ cd "$REPO_ROOT"
 
 GITLAB_API="https://gitlab.localtest.me/api/v4"
 GITOPS_PROJECT="payin/platform/gitops"
+GITOPS_URL="https://gitlab.localtest.me/$GITOPS_PROJECT.git"
+ARGOCD_CHART_REPO="https://argoproj.github.io/argo-helm"
+ARGOCD_CHART_VERSION="10.20.12"
 # Caminhos do cofre que o cluster consome (data-model, Caminhos novos).
 KV_PATHS="platform/ca platform/argocd/repo platform/argocd/oidc-client-secret platform/gitlab-runner/token"
 
@@ -146,13 +149,82 @@ vault_auth() {
     || { fail "tofu cluster" "falhou; detalhes em $TOFU_DIR/cluster/last-apply.log"; summary || true; exit 1; }
 }
 
+apply_stdin() { k apply -f - >/dev/null; }
+
+# Argo CD mínimo, credencial do gitops e a aplicação root; o resto é do GitOps (research R4, R5).
+argocd_bootstrap() {
+  section "Argo CD"
+  local ns
+  for ns in argocd external-secrets; do
+    k create namespace "$ns" --dry-run=client -o yaml | apply_stdin
+    k -n "$ns" create configmap payin-ca --from-file=ca.crt="$CA_CERT" --dry-run=client -o yaml | apply_stdin
+  done
+  k -n argocd create configmap argocd-tls-certs-cm --from-file=gitlab.localtest.me="$CA_CERT" \
+    --dry-run=client -o yaml \
+    | k label --local -f - app.kubernetes.io/name=argocd-tls-certs-cm app.kubernetes.io/part-of=argocd -o yaml \
+    | apply_stdin
+  ok "CA local" "ConfigMaps payin-ca e argocd-tls-certs-cm"
+
+  # Depois da primeira sincronização, o ExternalSecret repo-gitops assume este Secret.
+  if k -n argocd get secret repo-gitops >/dev/null 2>&1; then
+    ok "repositório gitops" "credencial presente"
+  else
+    bao_kv platform/argocd/repo | jq --arg url "$GITOPS_URL" '{
+      apiVersion: "v1", kind: "Secret",
+      metadata: {name: "repo-gitops", namespace: "argocd",
+                 labels: {"argocd.argoproj.io/secret-type": "repository"}},
+      stringData: {type: "git", url: $url,
+                   username: .data.data.username, password: .data.data.password}}' | apply_stdin
+    ok "repositório gitops" "credencial criada a partir do OpenBao"
+  fi
+
+  # Instalado uma vez; depois a aplicação argocd do gitops gere o próprio Argo CD.
+  if helm --kube-context "$KUBE_CONTEXT" -n argocd status argocd >/dev/null 2>&1; then
+    ok "argocd" "instalado"
+  else
+    if ! helm --kube-context "$KUBE_CONTEXT" install argocd argo-cd --repo "$ARGOCD_CHART_REPO" \
+        --version "$ARGOCD_CHART_VERSION" -n argocd -f cluster/argocd-bootstrap.yaml \
+        --wait --timeout 10m >/dev/null; then
+      fail "argocd" "helm install falhou"; summary || true; exit 1
+    fi
+    ok "argocd" "chart $ARGOCD_CHART_VERSION instalado"
+  fi
+
+  gitlab_file bootstrap/root.yaml | apply_stdin
+  ok "root" "aplicada a partir do gitops"
+}
+
+# Espera todas as aplicações Synced/Healthy (CLUSTER_WAIT_TIMEOUT).
+wait_apps() {
+  section "aplicações"
+  local deadline=$((SECONDS + CLUSTER_WAIT_TIMEOUT)) out
+  while :; do
+    out="$(k -n argocd get applications.argoproj.io -o json 2>/dev/null | jq -r \
+      '.items[] | "\(.metadata.name) \(.status.sync.status // "-") \(.status.health.status // "-")"' | sort)"
+    if grep -q '^root ' <<<"$out" && [ "$(wc -l <<<"$out")" -gt 1 ] && ! grep -vq ' Synced Healthy$' <<<"$out"; then
+      ok "aplicações" "$(wc -l <<<"$out") Synced/Healthy: $(cut -d' ' -f1 <<<"$out" | paste -sd ' ')"
+      return 0
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      fail "aplicações" "fora de Synced/Healthy depois de ${CLUSTER_WAIT_TIMEOUT}s:"
+      grep -v ' Synced Healthy$' <<<"$out" | sed 's/^/    /'
+      summary || true
+      exit 1
+    fi
+    sleep 10
+  done
+}
+
 cmd_up() {
   preflight
   cluster_start
   connect_planes
   section "OpenBao"
   vault_auth
+  argocd_bootstrap
+  wait_apps
   summary
+  printf '\nArgo CD: https://argocd.localtest.me (login pelo Keycloak)\n'
 }
 
 cmd_stop() {
