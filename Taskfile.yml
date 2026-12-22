@@ -47,3 +47,8 @@ tasks:
     desc: Para o plano corporativo, preservando os volumes
     cmds:
       - ./scripts/corp.sh down
+
+  vault:init:
+    desc: Inicializa o OpenBao uma única vez e grava chave e token em ~/.payin/secrets
+    cmds:
+      - ./scripts/vault.sh init
