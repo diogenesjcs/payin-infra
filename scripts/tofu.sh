@@ -63,6 +63,7 @@ main() {
   TF_VAR_state_passphrase="$(cat "$SECRETS_DIR/tofu-state-passphrase")"
   export TF_VAR_state_passphrase
   for m in $MODULES; do
+    if [ "$m" = gitlab ]; then "$REPO_ROOT/scripts/gitlab-token.sh" ensure; fi
     section "tofu $cmd: $m"
     run_module "$cmd" "$m" || { summary || true; exit 1; }
   done

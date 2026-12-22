@@ -68,3 +68,8 @@ tasks:
     desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab); estado em ~/.payin/tofu
     cmds:
       - ./scripts/tofu.sh apply
+
+  gitlab:token:
+    desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
+    cmds:
+      - ./scripts/gitlab-token.sh create
