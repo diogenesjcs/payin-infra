@@ -111,6 +111,13 @@ tasks:
     requires:
       vars: [CAMINHO]
 
+  telemetry:probe:
+    desc: "Prova de logs, traces, amostragem e redação de um ambiente (ENV=dev|hml)"
+    cmds:
+      - ./scripts/telemetry-probe.sh {{.ENV}}
+    requires:
+      vars: [ENV]
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:
