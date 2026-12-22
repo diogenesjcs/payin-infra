@@ -257,7 +257,7 @@ services:
       - ${HOME}/.payin/ca/rootCA.pem:/etc/payin/ca.pem:ro
     networks: [payin-corp]
     healthcheck:
-      test: ["CMD", "/opt/gitlab/bin/healthcheck"]
+      test: ["CMD", "/opt/gitlab/bin/gitlab-healthcheck", "--fail", "--max-time", "10"]
       interval: 15s
       timeout: 10s
       retries: 10
