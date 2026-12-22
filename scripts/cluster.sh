@@ -52,7 +52,7 @@ preflight() {
   if [ -f "$CA_CERT" ]; then ok "CA local" "presente"; else fail "CA local" "ausente — rode task ca:init"; fi
 
   local svc st p busy
-  for svc in traefik openbao gitlab; do
+  for svc in traefik openbao gitlab mailpit; do
     if [ -n "$(corp_container "$svc")" ]; then ok "$svc" "no ar"; else fail "$svc" "parado — rode task up:corp"; fi
   done
 
@@ -119,18 +119,23 @@ cluster_start() {
   ok "nós" "$(k get nodes --no-headers | wc -l) Ready"
 }
 
-# Traefik e OpenBao na rede kind; CoreDNS manda os hosts corporativos para o Traefik (research R3).
+# Traefik, OpenBao e Mailpit na rede kind; CoreDNS manda os hosts corporativos para o Traefik
+# (research R3). O Mailpit recebe os alertas do SigNoz por SMTP em payin-mail:1025 (spec 006, R7).
 connect_planes() {
   section "rede entre os planos"
   local svc c net_alias
-  for svc in traefik openbao; do
+  for svc in traefik openbao mailpit; do
     c="$(corp_container "$svc")"
     if docker inspect -f '{{json .NetworkSettings.Networks}}' "$c" | jq -e 'has("kind")' >/dev/null; then
       ok "$svc" "já na rede kind"
     else
-      net_alias=(); [ "$svc" = traefik ] && net_alias=(--alias payin-edge)
+      net_alias=()
+      case "$svc" in
+        traefik) net_alias=(--alias payin-edge) ;;
+        mailpit) net_alias=(--alias payin-mail) ;;
+      esac
       docker network connect "${net_alias[@]}" kind "$c"
-      ok "$svc" "ligado à rede kind${net_alias:+ como payin-edge}"
+      ok "$svc" "ligado à rede kind${net_alias:+ como ${net_alias[1]}}"
     fi
   done
   # O ConfigMap nasce do kubeadm, sem anotação do apply: compara e aplica do lado do servidor.
@@ -156,7 +161,7 @@ apply_stdin() { k apply -f - >/dev/null; }
 argocd_bootstrap() {
   section "Argo CD"
   local ns
-  for ns in argocd external-secrets; do
+  for ns in argocd external-secrets observability; do
     k create namespace "$ns" --dry-run=client -o yaml | apply_stdin
     k -n "$ns" create configmap payin-ca --from-file=ca.crt="$CA_CERT" --dry-run=client -o yaml | apply_stdin
   done
