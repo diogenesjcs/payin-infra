@@ -53,7 +53,7 @@ export BAO_TOKEN=$(cat $S/openbao-root-token)   # só nesta shell de teste
 
 | Cenário | Comando | Esperado |
 |---|---|---|
-| US2-1 | `task tofu:apply; echo "exit=$?"` | Três módulos aplicados, `exit=0` |
+| US2-1 | `task tofu:apply; echo "exit=$?"` | Três módulos aplicados, `exit=0`; numa instância nova o gitlab mostra "+ segundo passe" (provider omite `signup_enabled=false` na criação) |
 | US2-2 | `task tofu:apply 2>&1 \| grep -c 'No changes'` | `3` |
 | US2-3 | `curl -sS https://sso.localtest.me/realms/corp/.well-known/openid-configuration \| jq -r .issuer` | `https://sso.localtest.me/realms/corp` |
 | US2-4 grupos | `kc corp/groups \| jq -r '.[].name' \| sort` | `payin-devs`, `payin-oncall`, `platform-admins` |
@@ -67,7 +67,7 @@ export BAO_TOKEN=$(cat $S/openbao-root-token)   # só nesta shell de teste
 | US2-6 montagens | `bao secrets list -format=json \| jq -r 'keys[]'` | Contém `kv/` e `transit/` |
 | US2-6 auth | `bao auth list -format=json \| jq -r 'keys[]'` | Contém `oidc/` e `kubernetes/` |
 | US2-6 clients | `bao kv list kv/platform` | `argocd/`, `gitlab/`, `grafana/`, `openbao/`, `signoz/` |
-| US2-6 valor | `diff <(bao kv get -field=oidc-client-secret kv/platform/gitlab) $S/oidc-gitlab-client-secret && echo igual` | `igual` |
+| US2-6 valor | `diff <(bao kv get -field=value kv/platform/gitlab/oidc-client-secret) $S/oidc-gitlab-client-secret && echo igual` | `igual` |
 | US2-7 | `for f in ~/.payin/tofu/*/terraform.tfstate; do jq -e .encrypted_data "$f" >/dev/null && echo cifrado; done; grep -rlF -f <(cat $S/*) ~/.payin/tofu \|\| echo "sem segredo em claro"` | `cifrado` × 3; `sem segredo em claro` |
 | US2-8 | `mv $S/gitlab-admin-token /tmp/gt; task tofu:apply \| grep -i token; stat -c %a $S/gitlab-admin-token` | Token gerado, `600`. Apagar `/tmp/gt` (já revogado) |
 | Frase errada (borda) | `cp $S/tofu-state-passphrase /tmp/p; echo outra-frase-qualquer-123 > $S/tofu-state-passphrase; task tofu:plan; echo "exit=$?"; cp /tmp/p $S/tofu-state-passphrase` | `exit` ≠ 0, nada alterado |
@@ -82,9 +82,9 @@ export BAO_TOKEN=$(cat $S/openbao-root-token)   # só nesta shell de teste
 | US3-3 | Navegador: SSO com `teste-admin`; depois `gl 'users?username=teste-admin' \| jq 'length, .[0].is_admin, .[0].identities[0].provider'` | `1`, `true`, `openid_connect` |
 | US3-4 | Navegador: login local com `root` e `$S/gitlab-root-password` | Logado |
 | US3-5 políticas | `bao read -format=json identity/group/name/platform-admins \| jq -r '.data.policies[]'`; idem `payin-devs` | `platform-admin`; `dev` |
-| US3-5 negação | `T=$(bao token create -policy=dev -field=token); BAO_TOKEN=$T bao kv get kv/platform/gitlab; echo "exit=$?"` | `permission denied`, `exit` ≠ 0 |
+| US3-5 negação | `T=$(bao token create -policy=dev -field=token); BAO_TOKEN=$T bao kv get kv/platform/gitlab/oidc-client-secret; echo "exit=$?"` | `permission denied`, `exit` ≠ 0 |
 | US3-5 OIDC (pessoa) | `bao login -method=oidc` e entrar com `teste-dev` no navegador | Token com política `dev` |
-| US3-6 | `T=$(bao token create -policy=default -field=token); BAO_TOKEN=$T bao kv get kv/dev/x; echo "exit=$?"` | `permission denied` |
+| US3-6 | `T=$(bao token create -policy=default -field=token); BAO_TOKEN=$T bao kv get kv/dev/x; echo "exit=$?"` | `Code: 403` (preflight capability check), `exit` ≠ 0 |
 
 ## Fechamento
 
