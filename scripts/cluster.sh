@@ -215,6 +215,20 @@ wait_apps() {
   done
 }
 
+# Aplicações sincronizadas não bastam: o Envoy do Gateway não é recurso do Argo CD e demora a
+# voltar depois de religar os nós. Confere o caminho inteiro (Traefik → Gateway → Argo CD).
+wait_edge() {
+  local i code
+  for i in $(seq 1 60); do
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 https://argocd.localtest.me 2>/dev/null || true)"
+    if [ "$code" = 200 ]; then ok "borda" "https://argocd.localtest.me responde 200"; return 0; fi
+    sleep 2
+  done
+  fail "borda" "https://argocd.localtest.me não respondeu 200 em 120s (último: $code)"
+  summary || true
+  exit 1
+}
+
 cmd_up() {
   preflight
   cluster_start
@@ -223,6 +237,7 @@ cmd_up() {
   vault_auth
   argocd_bootstrap
   wait_apps
+  wait_edge
   summary
   printf '\nArgo CD: https://argocd.localtest.me (login pelo Keycloak)\n'
 }
