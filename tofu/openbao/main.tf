@@ -136,3 +136,14 @@ resource "vault_policy" "eso" {
     path "kv/metadata/${each.key}/*" { capabilities = ["read", "list"] }
   EOT
 }
+
+# Valor inicial do ExternalSecret de exemplo em payin-dev; o teste troca o valor pelo bao.
+resource "vault_kv_secret_v2" "exemplo" {
+  mount     = vault_mount.kv.path
+  name      = "dev/exemplo"
+  data_json = jsonencode({ value = "inicial" })
+
+  lifecycle {
+    ignore_changes = [data_json]
+  }
+}
