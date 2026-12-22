@@ -3,6 +3,7 @@
 # research R8). Estado criptografado em ~/.payin/tofu/<módulo>/; credenciais lidas dos arquivos
 # de ~/.payin/secrets pelos próprios módulos; só a frase do estado passa por variável.
 set -euo pipefail
+umask 077  # estado e logs só do dono
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/output.sh
