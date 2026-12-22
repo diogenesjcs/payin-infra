@@ -18,6 +18,8 @@ provider "gitlab" {
 resource "gitlab_application_settings" "this" {
   signup_enabled                                                = false
   disable_password_authentication_for_users_with_sso_identities = true
+  # Import por URL: o gitops volta do payin-gitops depois de um purge (spec 004, FR-012).
+  import_sources = ["git"]
 }
 
 resource "gitlab_group" "payin" {
@@ -60,7 +62,7 @@ resource "gitlab_project" "platform" {
   default_branch   = "main"
 
   # O gitops volta do payin-gitops quando ele existe (FR-012); os outros nascem com README.
-  initialize_with_readme = !(each.key == "gitops" && local.gitops_github != "")
+  initialize_with_readme = each.key == "gitops" && local.gitops_github != "" ? null : true
   import_url             = each.key == "gitops" && local.gitops_github != "" ? "https://${local.gitops_github}" : null
 
   # ADR-0027: merge por MR com squash. Pipeline obrigatório: ligado pelo bloco que trouxer o pipeline.
@@ -68,6 +70,9 @@ resource "gitlab_project" "platform" {
   squash_option                         = "always"
   only_allow_merge_if_pipeline_succeeds = false
   remove_source_branch_after_merge      = true
+
+  # O import por URL precisa de import_sources ligado antes da criação.
+  depends_on = [gitlab_application_settings.this]
 
   # Valem só na criação: uma falha ao consultar o GitHub nunca recria um projeto existente.
   lifecycle {

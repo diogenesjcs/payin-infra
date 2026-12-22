@@ -39,8 +39,8 @@ ok "push mirror" "id $mirror, chave $(cut -d' ' -f1 <<<"$key")"
 
 # Compara pelo material da chave (o GitHub não devolve o comentário).
 material="$(cut -d' ' -f1,2 <<<"$key")"
-if gh repo deploy-key list -R "$repo" --json key,readOnly \
-    | jq -e --arg k "$material" '.[] | select(.key == $k and .readOnly == false)' >/dev/null; then
+if gh api "repos/$repo/keys" \
+    | jq -e --arg k "$material" '.[] | select(.key == $k and .read_only == false)' >/dev/null; then
   ok "deploy key" "já registrada com escrita"
 else
   tmp="$(mktemp)"
