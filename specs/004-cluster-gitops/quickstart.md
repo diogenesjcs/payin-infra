@@ -19,7 +19,7 @@ Atalhos usados abaixo: `K="kubectl --context kind-payin"`, `B="bao"` com `BAO_AD
 | US1-1 nós | `$K get nodes --no-headers \| awk '{print $2}' \| sort \| uniq -c` | `3 Ready` |
 | US1-2 | `curl -sS -o /dev/null -w '%{http_code}\n' https://argocd.localtest.me` (WSL) e `curl.exe --ssl-no-revoke ...` (Windows) | `200` nos dois |
 | US1-2 emissor | `echo \| openssl s_client -connect 127.0.0.1:443 -servername argocd.localtest.me 2>/dev/null \| openssl x509 -noout -issuer` | emissor da CA local |
-| US1-3 | `$K run t --rm -i --restart=Never --image=curlimages/curl -- -sS -o /dev/null -w '%{http_code}\n' https://gitlab.localtest.me/-/health` | `200` |
+| US1-3 | `$K run t --rm -i --restart=Never --image=curlimages/curl:8.24.0 -- -sk -o /dev/null -w '%{http_code} %{remote_ip}\n' https://gitlab.localtest.me/-/health` | `200` e o IP do Traefik na rede `kind` (a imagem não traz a CA local; a confiança na CA é provada pelo Argo CD lendo o `gitops` e pelo External Secrets lendo o OpenBao) |
 | US1-4 | `docker ps --filter name=payin- --format '{{.Names}} {{.Ports}}' \| grep -v corp` | só `127.0.0.1:8443` e `127.0.0.1:6443` |
 | US1-5 | `task down && time task up` | mesmo cluster (idade dos nós mantida), < 5 min |
 | US1-6 | `task cluster:stop && task up:corp && $K get nodes` | corp no ar; `kubectl` sem conexão |
@@ -68,7 +68,7 @@ Atalhos usados abaixo: `K="kubectl --context kind-payin"`, `B="bao"` com `BAO_AD
 | Cenário | Comando | Esperado |
 |---|---|---|
 | US6-1 | `time CONFIRM=payin-cluster task cluster:recreate` | < 15 min, todas `Synced Healthy` |
-| US6-2 | durante o anterior, laço de `curl` em `https://gitlab.localtest.me/-/health` | sempre `200` |
+| US6-2 | durante o anterior, laço de `curl` em `https://gitlab.localtest.me/users/sign_in` | sempre `200` (o `/-/health` só responde 200 a IPs de monitoramento) |
 | US6-3 | com aprovação: `CONFIRM=payin-corp task down:purge && time (task up && task vault:init && task tofu:apply && task cluster:up)` | tudo de volta; `gitops` com o conteúdo do GitHub |
 | SC-005 | `docker stats --no-stream` dos contêineres `payin-*` | registrado no roadmap |
 | SC-006 | `git ls-files`, `docker inspect`, saídas, `gitops` | nenhum valor de segredo |

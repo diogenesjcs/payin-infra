@@ -38,15 +38,38 @@ tasks:
     cmds:
       - ./scripts/ca.sh untrust-windows
 
+  up:
+    desc: Sobe o plano corporativo e o cluster (cria o cluster na primeira vez)
+    cmds:
+      - task: up:corp
+      - task: cluster:up
+
+  down:
+    desc: Para o cluster e o plano corporativo, preservando cluster e volumes
+    cmds:
+      - task: cluster:stop
+      - ./scripts/corp.sh down
+
   up:corp:
     desc: Sobe o plano corporativo (pré-voo, certificado da borda, compose --wait)
     cmds:
       - ./scripts/corp.sh up
 
-  down:
-    desc: Para o plano corporativo, preservando os volumes
+  cluster:up:
+    desc: Cria ou religa o cluster kind, liga-o ao plano corporativo e espera o Argo CD sincronizar
     cmds:
-      - ./scripts/corp.sh down
+      - ./scripts/cluster.sh up
+
+  cluster:stop:
+    desc: Para os nós do cluster, preservando-o
+    cmds:
+      - ./scripts/cluster.sh stop
+
+  cluster:recreate:
+    desc: Apaga e recria o cluster a partir do gitops (pede confirmação; CONFIRM=payin-cluster para não interativo)
+    interactive: true
+    cmds:
+      - ./scripts/cluster.sh recreate
 
   vault:init:
     desc: Inicializa o OpenBao uma única vez e grava chave e token em ~/.payin/secrets
@@ -54,20 +77,25 @@ tasks:
       - ./scripts/vault.sh init
 
   down:purge:
-    desc: Apaga os volumes do plano corporativo (pede confirmação; CONFIRM=payin-corp para não interativo)
+    desc: Apaga o cluster e os volumes do plano corporativo (pede confirmação; CONFIRM=payin-corp para não interativo)
     interactive: true
     cmds:
       - ./scripts/corp.sh purge
 
   tofu:plan:
-    desc: Mostra as mudanças dos módulos OpenTofu (keycloak, openbao, gitlab), sem aplicar
+    desc: Mostra as mudanças dos módulos OpenTofu (keycloak, openbao, gitlab e cluster, se existir), sem aplicar
     cmds:
       - ./scripts/tofu.sh plan
 
   tofu:apply:
-    desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab); estado em ~/.payin/tofu
+    desc: Aplica os módulos OpenTofu em ordem (keycloak, openbao, gitlab e cluster, se existir); estado em ~/.payin/tofu
     cmds:
       - ./scripts/tofu.sh apply
+
+  github:mirror:
+    desc: Registra a chave do push mirror do gitops como deploy key com escrita no payin-gitops (usa o gh)
+    cmds:
+      - ./scripts/github-mirror.sh
 
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)

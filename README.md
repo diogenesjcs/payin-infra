@@ -9,8 +9,8 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
-| F1 | Plano corporativo | — |
-| F2+ | Cluster, GitOps, dados, observabilidade | — |
+| F1 | Plataforma: plano corporativo, cluster kind com GitOps, espelho no GitHub | concluída |
+| F2+ | Dados, telemetria, golden path, domínio | — |
 
 ## Requisitos
 
@@ -18,6 +18,7 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 |---|---|
 | Sistema | Windows 11 com 32 GB de RAM |
 | Docker | Docker Desktop com backend WSL2 e integração ligada para a distro |
+| WSL | 3.x (kernel 6.x, cgroup v2): `wsl --update`. O WSL 2.2 (kernel 5.15) não aplica NetworkPolicy no cluster e usa cgroup v1, que o Kubernetes 1.37 recusa |
 | Distro | `Ubuntu-24.04` no WSL2, com um usuário comum (não root) |
 | Memória do WSL | `%UserProfile%\.wslconfig` com `memory=24GB` e `swap=8GB` |
 | Disco | Cerca de 5 GB livres na distro |
@@ -92,10 +93,10 @@ task tofu:apply          # configura Keycloak, OpenBao e GitLab; rodar de novo n
 
 | Comando | O que faz |
 |---|---|
-| `task down` | Para o plano; os volumes continuam |
+| `task down` | Para o cluster e o plano; cluster e volumes continuam |
 | `task tofu:plan` | Mostra o que o `tofu:apply` mudaria, sem aplicar |
 | `task gitlab:token` | Recria o token de administração do GitLab (o `tofu:apply` já faz quando falta ou está perto de vencer) |
-| `task down:purge` | Apaga os volumes do plano, depois de você digitar `payin-corp`. Move o estado do OpenTofu e os segredos produzidos para `~/.payin/purged/<data-hora>/` |
+| `task down:purge` | Apaga o cluster e os volumes do plano, depois de você digitar `payin-corp`. Move o estado do OpenTofu e os segredos produzidos para `~/.payin/purged/<data-hora>/` |
 | `task ca:untrust-windows` | Remove a CA das raízes confiáveis do Windows |
 
 ### Login de teste
@@ -125,6 +126,55 @@ pelo SSO não entra mais por senha local.
   `~/.payin/ca/rootCA.pem` (em `/etc/payin/ca.pem`).
 - **Limpeza de `~/.payin/purged/`:** é manual.
 
+## Cluster local
+
+Cluster kind `payin` (1 control-plane e 2 workers) ligado ao plano corporativo, com Argo CD lendo o
+repositório `gitops` do GitLab ([spec 004](specs/004-cluster-gitops/spec.md)). Depois do plano
+corporativo pronto (`task tofu:apply` feito):
+
+```bash
+task cluster:up          # cria ou religa o cluster e espera o Argo CD sincronizar tudo
+task github:mirror       # uma vez por espelho: deploy key do payin-gitops (usa o gh)
+```
+
+Daqui em diante, `task up` sobe os dois planos e `task down` para os dois.
+
+| Endereço | O que é |
+|---|---|
+| `https://argocd.localtest.me` | Argo CD; "Log in via Keycloak" (`platform-admins` administra, os demais só leem) |
+| `127.0.0.1:6443` | API do cluster (contexto `kind-payin`) |
+| `127.0.0.1:8443` | Borda do cluster (Envoy Gateway), atrás do repasse por SNI do Traefik |
+
+| Comando | O que faz |
+|---|---|
+| `task cluster:up` | Pré-voo, cria ou religa o cluster, liga as redes, aplica o `tofu/cluster`, instala o Argo CD na primeira vez e espera as aplicações e a borda |
+| `task cluster:stop` | Para os nós; o cluster continua |
+| `task cluster:recreate` | Apaga e recria o cluster a partir do `gitops`, depois de você digitar `payin-cluster`; o plano corporativo não é tocado |
+| `task github:mirror` | Registra a chave do push mirror como deploy key com escrita no `payin-gitops` e remove chaves de espelhos anteriores |
+
+### Onde está o gitops
+
+- **Fonte:** projeto `payin/platform/gitops` do GitLab. Mudanças entram por MR; o Argo CD verifica a
+  cada 60 s.
+- **Cópia durável:** [`payin-gitops`](https://github.com/diogenesjcs/payin-gitops) no GitHub,
+  atualizado pelo push mirror a cada push na `main`.
+- **Depois de um `task down:purge`:** o `task tofu:apply` recria o projeto importando do
+  `payin-gitops`; rode `task github:mirror` de novo, porque o espelho novo tem outra chave.
+- **Neste repositório:** só o que o Argo CD não pode gerir: `cluster/kind.yaml`,
+  `cluster/coredns.yaml` e `cluster/argocd-bootstrap.yaml` (o primeiro Argo CD).
+
+### O que o cluster recebe do plano corporativo
+
+- **Rede:** o Traefik (alias `payin-edge`) e o OpenBao entram na rede Docker `kind`; o CoreDNS manda
+  `gitlab`, `registry`, `sso`, `vault` e `mail.localtest.me` para o Traefik.
+- **CA local:** confiada pelos nós; `ConfigMap`s `payin-ca` criados pelo `cluster:up`; a chave fica em
+  `kv/platform/ca` para o `ClusterIssuer` do cert-manager (risco aceito só aqui).
+- **Segredos:** External Secrets autentica no OpenBao pelo auth Kubernetes; um `ClusterSecretStore`
+  por ambiente (`openbao-platform`, `openbao-dev`, `openbao-hml`), cada um só para os seus namespaces.
+- **Ambientes:** `payin-dev` e `payin-hml` com cota, `LimitRange` e NetworkPolicies (nada entra nem
+  sai, exceto DNS, o próprio namespace e o Gateway).
+- **Runner:** runner da instância com executor Kubernetes; jobs viram pods em `gitlab-runner`.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
@@ -142,6 +192,13 @@ pelo SSO não entra mais por senha local.
 | `task vault:init` recusa com "cofre novo, mas já existe chave" | Volume do OpenBao apagado à mão | Mover os arquivos `openbao-*` de `~/.payin/secrets/` ou usar `task down:purge` |
 | `task tofu:apply`: "decryption failed" | `tofu-state-passphrase` diferente da usada antes | Restaurar a frase; sem ela, o estado está perdido (`task down:purge`) |
 | GitLab responde 502 logo depois de subir | Puma ainda aquecendo | Esperar alguns segundos |
+| `task cluster:up`: ✘ `porta 8443` ou `6443` | Outro programa escutando | Parar o programa indicado pelo PID |
+| `task cluster:up`: ✘ `kv/...` ausente ou `gitops` sem `bootstrap/root.yaml` | `task tofu:apply` não rodou, ou o import do `gitops` ainda não terminou | `task tofu:apply` e repetir |
+| `task cluster:up`: aplicações fora de Synced/Healthy | Chart ou recurso com erro | `kubectl --context kind-payin -n argocd get applications` e a interface do Argo CD |
+| `kind create` falha com "cgroup v1" ou pods de ambientes se alcançam | WSL antigo (kernel 5.15) | `wsl --update`, reiniciar o Docker Desktop e `task cluster:recreate` |
+| Traefik `unhealthy` com o healthcheck estourando o tempo | Limite de memória baixo sob cgroup v2 | O `compose.yaml` já dá 256 MiB; conferir se não foi reduzido |
+| Espelho do `gitops` com erro de autenticação | Deploy key ausente ou de um espelho anterior | `task github:mirror` |
+| `tofu:apply` recusa o gitlab: "GitHub não respondeu" | Sem rede: sem saber se o `payin-gitops` existe, nada é aplicado | Repetir com rede |
 | `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |
 
 ## Como o trabalho é feito

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # task tofu:plan | tofu:apply: módulos OpenTofu do plano corporativo, em ordem (spec 003, FR-009;
-# research R8). Estado criptografado em ~/.payin/tofu/<módulo>/; credenciais lidas dos arquivos
+# research R8), e o módulo cluster quando o cluster existe (spec 004, research R6).
+# Uso: tofu.sh plan|apply [módulo...]   (sem módulos: todos). Estado criptografado em ~/.payin/tofu/<módulo>/; credenciais lidas dos arquivos
 # de ~/.payin/secrets pelos próprios módulos; só a frase do estado passa por variável.
 set -euo pipefail
 umask 077  # estado e logs só do dono
@@ -12,9 +13,21 @@ source "$REPO_ROOT/scripts/lib/output.sh"
 source "$REPO_ROOT/scripts/lib/paths.sh"
 # shellcheck source=lib/openbao.sh
 source "$REPO_ROOT/scripts/lib/openbao.sh"
+# shellcheck source=lib/github.sh
+source "$REPO_ROOT/scripts/lib/github.sh"
 cd "$REPO_ROOT"
 
 MODULES="keycloak openbao gitlab"
+
+cluster_exists() {
+  kind get clusters 2>/dev/null | grep -qx "$CLUSTER_NAME"
+}
+
+# CA da API do cluster atual (pública), para o auth Kubernetes do OpenBao.
+cluster_ca() {
+  kubectl config view --raw -o \
+    jsonpath="{.clusters[?(@.name==\"$KUBE_CONTEXT\")].cluster.certificate-authority-data}" | base64 -d
+}
 
 prereqs() {
   section "pré-requisitos"
@@ -76,13 +89,42 @@ run_module() {
   ok "$m" "$msg"
 }
 
+# Espelho e import do gitops só quando o payin-gitops existe (spec 004, research R9). Sem resposta
+# do GitHub não aplica nada: o espelho sumiria do estado.
+gitops_github_vars() {
+  local rc=0
+  github_gitops_exists || rc=$?
+  case "$rc" in
+    0)
+      TF_VAR_github_owner="$(github_owner)"
+      TF_VAR_github_host_keys="$(curl -sS --fail --max-time 10 https://api.github.com/meta | jq -c '.ssh_keys')" \
+        || { fail "payin-gitops" "sem as chaves SSH de api.github.com/meta"; return 1; }
+      export TF_VAR_github_owner TF_VAR_github_host_keys
+      ok "payin-gitops" "existe: espelho e import ligados"
+      ;;
+    1) ok "payin-gitops" "não existe: sem espelho" ;;
+    *) fail "payin-gitops" "GitHub não respondeu; nada aplicado no gitlab"; return 1 ;;
+  esac
+}
+
 main() {
-  local cmd="$1" m
+  local cmd="$1" m modules
+  shift
+  modules="${*:-$MODULES}"
+  if [ $# -eq 0 ] && cluster_exists; then modules="$modules cluster"; fi
   prereqs
   TF_VAR_state_passphrase="$(cat "$SECRETS_DIR/tofu-state-passphrase")"
   export TF_VAR_state_passphrase
-  for m in $MODULES; do
-    if [ "$m" = gitlab ]; then "$REPO_ROOT/scripts/gitlab-token.sh" ensure; fi
+  for m in $modules; do
+    if [ "$m" = gitlab ]; then
+      "$REPO_ROOT/scripts/gitlab-token.sh" ensure
+      gitops_github_vars || { summary || true; exit 1; }
+    fi
+    if [ "$m" = cluster ]; then
+      TF_VAR_kubernetes_ca_pem="$(cluster_ca)" || true
+      [ -n "${TF_VAR_kubernetes_ca_pem:-}" ] || { fail cluster "sem CA do contexto $KUBE_CONTEXT no kubeconfig"; summary || true; exit 1; }
+      export TF_VAR_kubernetes_ca_pem
+    fi
     section "tofu $cmd: $m"
     run_module "$cmd" "$m" || { summary || true; exit 1; }
   done
@@ -90,6 +132,6 @@ main() {
 }
 
 case "${1:-}" in
-  plan|apply) main "$1" ;;
-  *) die "uso: $0 plan|apply" ;;
+  plan|apply) main "$@" ;;
+  *) die "uso: $0 plan|apply [módulo...]" ;;
 esac

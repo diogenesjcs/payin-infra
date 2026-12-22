@@ -114,3 +114,36 @@ resource "vault_kv_secret_v2" "oidc" {
     value = trimspace(file("${local.secrets}/oidc-${each.key}-client-secret"))
   })
 }
+
+# --- Cluster local (spec 004, research R6 e R7)
+
+# CA local para o ClusterIssuer do cert-manager. Risco aceito localmente (plan, Complexity Tracking).
+resource "vault_kv_secret_v2" "ca" {
+  mount = vault_mount.kv.path
+  name  = "platform/ca"
+  data_json = jsonencode({
+    "tls.crt" = file(pathexpand("~/.payin/ca/rootCA.pem"))
+    "tls.key" = file(pathexpand("~/.payin/ca/rootCA-key.pem"))
+  })
+}
+
+# Leitura por ambiente para o External Secrets; os papéis do auth Kubernetes ficam em tofu/cluster.
+resource "vault_policy" "eso" {
+  for_each = toset(["platform", "dev", "hml"])
+  name     = "eso-${each.key}"
+  policy   = <<-EOT
+    path "kv/data/${each.key}/*" { capabilities = ["read"] }
+    path "kv/metadata/${each.key}/*" { capabilities = ["read", "list"] }
+  EOT
+}
+
+# Valor inicial do ExternalSecret de exemplo em payin-dev; o teste troca o valor pelo bao.
+resource "vault_kv_secret_v2" "exemplo" {
+  mount     = vault_mount.kv.path
+  name      = "dev/exemplo"
+  data_json = jsonencode({ value = "inicial" })
+
+  lifecycle {
+    ignore_changes = [data_json]
+  }
+}
