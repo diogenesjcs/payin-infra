@@ -9,7 +9,7 @@ Apicurio (`operator/install/` na tag) e o código do CloudNativePG (`pkg/version
 | Peça | Versão | Por quê |
 |---|---|---|
 | CloudNativePG | chart `cnpg/cloudnative-pg` 0.30.0 (operador 1.31.0) | linha atual (minor de 2026-12-10) |
-| PostgreSQL | `ghcr.io/cloudnative-pg/postgresql:19.x-system-trixie` com digest, patch mais recente da 19 no dia da implementação | imagem padrão do operador 1.31 é a 19; a major saiu há mais de 30 dias |
+| PostgreSQL | `ghcr.io/cloudnative-pg/postgresql:19.0-202612210809-system-trixie@sha256:9bcb0686d78d4e9cd31e704c30356364d705233284e88c30f219460edf2257bf` | imagem padrão do operador 1.31 (19.0; ainda não há 19.1), build datado mais recente; a major saiu há mais de 30 dias |
 | PgBouncer | imagem padrão do operador (`pgbouncer:1.26.1`) | gerida pelo `Pooler`; fixada pelo operador |
 | Strimzi | chart `strimzi/strimzi-kafka-operator` 1.4.0 | linha atual (minor de 2026-12-14); API `kafka.strimzi.io/v1` |
 | Kafka | 4.4.0 (`quay.io/strimzi/kafka:1.4.0-kafka-4.4.0`) | versão mais nova suportada pela 1.4.0; KRaft só |
