@@ -43,3 +43,14 @@ resource "vault_kv_secret_v2" "env_ca" {
   name      = "${each.key}/ca"
   data_json = jsonencode({ "ca.crt" = file(pathexpand("~/.payin/ca/rootCA.pem")) })
 }
+
+# Credenciais client credentials do Apicurio por ambiente (prova e Job da regra global).
+resource "vault_kv_secret_v2" "apicurio_service" {
+  for_each = { for p in setproduct(local.data_envs, ["probe", "platform"]) : "${p[0]}/${p[1]}" => p[1] }
+  mount    = vault_mount.kv.path
+  name     = "${split("/", each.key)[0]}/apicurio/${each.value}"
+  data_json = jsonencode({
+    client_id     = "apicurio-${each.value}"
+    client_secret = trimspace(file("${local.secrets}/oidc-apicurio-${each.value}-client-secret"))
+  })
+}

@@ -168,3 +168,49 @@ resource "keycloak_client_scope_assignments" "apicurio_ui" {
   ]
   optional_scopes = ["offline_access"]
 }
+
+# Contas de serviço do Apicurio (client credentials): a prova escreve schemas como payin-devs; o Job
+# da regra global administra como platform-admins. OIDC e auth Kubernetes não convivem na 3.4.
+locals {
+  apicurio_service_clients = {
+    probe    = "payin-devs"
+    platform = "platform-admins"
+  }
+}
+
+resource "keycloak_openid_client" "apicurio_service" {
+  for_each                 = local.apicurio_service_clients
+  realm_id                 = keycloak_realm.corp.id
+  client_id                = "apicurio-${each.key}"
+  name                     = "apicurio-${each.key}"
+  enabled                  = true
+  access_type              = "CONFIDENTIAL"
+  standard_flow_enabled    = false
+  service_accounts_enabled = true
+  client_secret            = sensitive(trimspace(file("${local.secrets}/oidc-apicurio-${each.key}-client-secret")))
+}
+
+resource "keycloak_openid_audience_protocol_mapper" "apicurio_service" {
+  for_each                 = local.apicurio_service_clients
+  realm_id                 = keycloak_realm.corp.id
+  client_id                = keycloak_openid_client.apicurio_service[each.key].id
+  name                     = "audience-apicurio-api"
+  included_client_audience = keycloak_openid_client.apicurio_api.client_id
+  add_to_access_token      = true
+  add_to_id_token          = false
+}
+
+resource "keycloak_client_scope_assignments" "apicurio_service" {
+  for_each        = local.apicurio_service_clients
+  realm_id        = keycloak_realm.corp.id
+  client_id       = keycloak_openid_client.apicurio_service[each.key].id
+  default_scopes  = ["acr", "basic", "profile", "roles", keycloak_openid_client_scope.groups.name]
+  optional_scopes = []
+}
+
+resource "keycloak_user_groups" "apicurio_service" {
+  for_each  = local.apicurio_service_clients
+  realm_id  = keycloak_realm.corp.id
+  user_id   = keycloak_openid_client.apicurio_service[each.key].service_account_user_id
+  group_ids = [keycloak_group.corp[each.value].id]
+}
