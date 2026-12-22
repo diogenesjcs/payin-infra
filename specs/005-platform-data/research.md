@@ -167,3 +167,29 @@ O Argo CD 3.6 traz verificações de saúde para `Cluster` do CloudNativePG e pa
 `KafkaTopic` e `KafkaUser`. Para `ApicurioRegistry3` e `Database`, uma customização Lua em
 `values/argocd.yaml` lê a condição `Ready` do status. `Pooler` não tem status de saúde: fica
 *Healthy* pelo `Deployment` que ele cria.
+
+## Notas da implementação
+
+Desvios do plano encontrados na implementação (2026-12-22):
+
+| Ponto | Plano | Feito | Motivo |
+|---|---|---|---|
+| Ondas | Operadores na onda 0, dados na 2 | Operadores na onda 2, dados (`data-<amb>`, `valkey-<amb>`) na 3 | O Strimzi cria `RoleBinding`s nos ambientes, que só existem depois de `environments` (onda 1) |
+| Pasta do operador Apicurio | `platform/apicurio-operator/` | `operators/apicurio/` | A aplicação `platform` lê `platform/` como diretório simples e tentaria aplicar o `kustomization.yaml` |
+| Escrita no registry | Auth Kubernetes pela conta de serviço do pod | Clients *client credentials* `apicurio-probe` (`payin-devs`) e `apicurio-platform` (`platform-admins`), segredos em `config/secrets.list` e `kv/<amb>/apicurio/<conta>` | A documentação da 3.4.1 proíbe OIDC e auth Kubernetes juntos (a alternativa de R5) |
+| Regra global `BACKWARD` | Variável de ambiente ou `Job` *PostSync* | `Job` comum `registry-global-rules` na onda 1 | Não existe propriedade de regra global padrão na 3.4.1; o hook *PostSync* falhando prendia as sincronizações seguintes |
+| CA no Apicurio | `QUARKUS_TLS_TRUST_STORE_PEM_CERTS` | `JAVA_OPTS_APPEND` com `-Dquarkus.tls.payin-ca.trust-store.pem.certs` e `-Dquarkus.oidc.tls.tls-configuration-name=payin-ca` | O OIDC não usa a configuração TLS padrão, e o nome com hífen numa variável de ambiente é ambíguo |
+| Saída para o Keycloak | Política só para pods do Apicurio | Política `allow-sso-egress` para pods com `payin.io/sso=true` (Apicurio, `Job` da regra, prova) | O `Job` da regra e a prova também pedem token ao Keycloak |
+| Saída para a API | TCP 6443 | TCP 6443 e `10.96.0.1:443` | Cobre a avaliação antes e depois do DNAT do `Service` `kubernetes` |
+| Isolamento entre bancos | `REVOKE CONNECT` por *post-init* | `Database.spec.permissions.connect` com `revoke` para `public` | Campo nativo do CloudNativePG 1.31 |
+| Valkey | Dentro de `data-<amb>` | Aplicação `valkey-<amb>` do chart (valores no próprio `Application`) + `ExternalSecret` em `data/payin-<amb>/` | `data-<amb>` é diretório simples; chart pede `Application` própria |
+| Rotação | `task tofu:apply -- -replace=...` | `task data:rotate CAMINHO=<amb>/<caminho>` | O `tofu.sh` só aceita nomes de módulo; a rotação ganhou alvo próprio |
+| Memória do Apicurio | sem valor | 384Mi/768Mi (app), 32Mi/128Mi (UI) | O padrão do `LimitRange` (512Mi, 500m de CPU) deixava o arranque lento |
+| Políticas geradas pelos operadores | Não previstas | `generateNetworkPolicy: false` no Strimzi; `networkPolicy.enabled: false` no app e na UI do Apicurio; `networkPolicyPeers` no listener do Kafka | As políticas que os operadores geram aceitam qualquer origem (listener 9092, Entity Operator, registry) e furavam o isolamento entre ambientes (US5-2) |
+
+MRs no `gitops`: !1 a !15 (operadores, borda, rede, aplicações de dados, PostgreSQL, Kafka, Apicurio e
+correções, Valkey, credencial da prova, políticas dos operadores).
+
+**Tempo de recriação:** 718 s e 679 s nas duas recriações com os dados (era 292 s na F1). A maior parte é o download das imagens
+novas (Kafka, PostgreSQL, Apicurio) em nós recém-criados; a margem para os 15 min é pequena. O
+registry do GitLab como cache dos nós (F3) é o caminho para reduzir.
