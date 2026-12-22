@@ -142,6 +142,7 @@ pelo SSO não entra mais por senha local.
 | `task vault:init` recusa com "cofre novo, mas já existe chave" | Volume do OpenBao apagado à mão | Mover os arquivos `openbao-*` de `~/.payin/secrets/` ou usar `task down:purge` |
 | `task tofu:apply`: "decryption failed" | `tofu-state-passphrase` diferente da usada antes | Restaurar a frase; sem ela, o estado está perdido (`task down:purge`) |
 | GitLab responde 502 logo depois de subir | Puma ainda aquecendo | Esperar alguns segundos |
+| `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |
 
 ## Como o trabalho é feito
 
