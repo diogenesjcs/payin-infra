@@ -97,6 +97,13 @@ tasks:
     cmds:
       - ./scripts/github-mirror.sh
 
+  data:probe:
+    desc: "Prova ponta a ponta dos dados de um ambiente: schema, Avro no Kafka, banco e Valkey (ENV=dev|hml)"
+    cmds:
+      - ./scripts/data-probe.sh {{.ENV}}
+    requires:
+      vars: [ENV]
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:
