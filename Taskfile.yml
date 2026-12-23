@@ -93,7 +93,7 @@ tasks:
       - ./scripts/tofu.sh apply
 
   github:mirror:
-    desc: Registra a chave do push mirror do gitops como deploy key com escrita no payin-gitops (usa o gh)
+    desc: Registra a chave do push mirror de cada projeto no seu espelho do GitHub, se ele existir (usa o gh)
     cmds:
       - ./scripts/github-mirror.sh
 
