@@ -1,4 +1,4 @@
-# Certificado padrão da borda: curinga *.localtest.me emitido pela CA local (research R8).
+# Certificado padrão da borda: um nome por host corporativo, emitido pela CA local (research R8).
 # Emitido pelo task up:corp em ~/.payin/ca/edge/ e montado em /certs.
 tls:
   stores:

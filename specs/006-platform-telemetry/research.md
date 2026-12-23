@@ -192,4 +192,10 @@ recriações do cluster. A subida completa a partir dos volumes vazios foi medid
 **Memória:** 12,2 GiB nos contêineres (*anon* + kernel dos cgroups), abaixo dos 20 GB. A máquina de 32 GB fica apertada: o
 WSL guarda cache e não devolve ao Windows, que chegou a 1,0 GB livre.
 
-MRs no `gitops`: !16 a !29.
+**Certificados sem curinga:** o cluster e o plano corporativo respondem no mesmo IP, e os dois usavam `*.localtest.me`. O
+navegador reaproveitava a conexão HTTP/2 de um para falar com o outro, e o login no SigNoz dava 404. O teste por script não
+pegava isso. Agora cada lado lista os seus hosts: `cluster-localtest-me` no `gitops` (!30) e os aliases do `compose.yaml` na
+borda. Endereço novo no cluster precisa entrar no certificado. Provado com Edge *headless*: `teste-dev` entra e
+`teste-externo` recebe 403.
+
+MRs no `gitops`: !16 a !30.
