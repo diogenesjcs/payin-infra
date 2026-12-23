@@ -154,6 +154,7 @@ Desvios do plano encontrados na implementação (2026-12-22):
 | Tempo de recriação | Download das imagens como causa | `checkpoint_completion_target: "0"` no PostgreSQL | O log do primário mostrou o primeiro *checkpoint* espalhado por 209 s; a réplica só entra depois dele. A nota da spec 005 sobre o download estava errada |
 | Chart do coletor | `open-telemetry.github.io` | OCI `ghcr.io/open-telemetry/opentelemetry-helm-charts`, mesma versão 0.185.0 | O endereço resolve para `0.0.0.0` nesta rede (lista de bloqueio de DNS, pelo nome "telemetry") |
 | Borda do SigNoz | `platform/observability/` (onda 0) | `telemetry/signoz/`, na aplicação `signoz` | A rota sem o serviço deixava `platform` *Degraded* e prendia as ondas seguintes |
+| `signoz` (R11) | Onda 2 | Onda 3, em paralelo com os dados | Sozinho na onda 2, segurava a recriação por cerca de 4 min |
 | `telemetry-config` | Onda 3 | Onda 4 | A verificação dos painéis precisa dos coletores e dos dados no ar |
 | Operador do ClickHouse | Não previsto | Senha própria em `kv/platform/signoz/clickhouse-operator` | O chart traz uma senha padrão pública também para ele |
 | Senha do root do SigNoz | Letras e números | Com símbolo | O SigNoz recusa a configuração sem símbolo e não sobe |
@@ -180,4 +181,12 @@ Limites conhecidos:
   alerta aberto. O `task telemetry:alert-test` usa o histórico da regra.
 - **Encerramento exige dado novo:** se a métrica some, a regra continua ativa. O teste zera a métrica por 2 min.
 
-MRs no `gitops`: !16 a !28.
+**Recriação com a telemetria (US6-1):** cerca de 770 s com o SigNoz na onda 2 (acompanhamento interrompido; tempo lido do
+Argo CD) e 729 s com ele na onda 3. O primeiro *checkpoint* do PostgreSQL caiu de 209 s para menos de 1 s. O que resta é a
+fila de imagens: cada nó baixa uma por vez, e uma imagem chegou a esperar 92 s. As quatro provas e o login passaram depois
+das duas.
+
+**Memória:** 12,2 GiB nos contêineres (*anon* + kernel dos cgroups), abaixo dos 20 GB. A máquina de 32 GB fica apertada: o
+WSL guarda cache e não devolve ao Windows, que chegou a 1,0 GB livre.
+
+MRs no `gitops`: !16 a !29.

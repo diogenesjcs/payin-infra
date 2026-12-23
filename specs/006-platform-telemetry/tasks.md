@@ -75,7 +75,7 @@ description: "Tarefas da feature 006-platform-telemetry"
 
 ## Phase 8: US6 — Recriação e fechamento (P2)
 
-- [ ] T023 [US6] `cluster:recreate` duas vezes e as quatro provas (SC-005); medir memória (SC-006)
+- [X] T023 [US6] `cluster:recreate` duas vezes e as quatro provas (SC-005); medir memória (SC-006)
 - [ ] T024 [P] [US6] Varredura de segredos (SC-007)
 - [ ] T025 [US6] **Pedir aprovação** e rodar `down:purge` e a subida completa, medida (US6-2)
 - [X] T026 [P] README (FR-015)
