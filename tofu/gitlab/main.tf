@@ -72,6 +72,7 @@ resource "gitlab_project" "this" {
   squash_option                         = "always"
   only_allow_merge_if_pipeline_succeeds = each.value.pipeline
   remove_source_branch_after_merge      = true
+  package_registry_access_level         = try(each.value.packages, "enabled")
 
   # O import por URL precisa de import_sources ligado antes da criação.
   depends_on = [gitlab_application_settings.this]
