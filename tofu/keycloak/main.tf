@@ -17,6 +17,8 @@ locals {
     "payments:write" = "Criar pagamentos"
     "payments:read"  = "Consultar pagamentos"
     "refunds:write"  = "Criar reembolsos"
+    "hello:read"     = "Consultar o hello-kotlin"
+    "platform:ping"  = "Chamar o /v1/ping do esqueleto de serviço"
   }
 }
 
@@ -213,4 +215,24 @@ resource "keycloak_user_groups" "apicurio_service" {
   realm_id  = keycloak_realm.corp.id
   user_id   = keycloak_openid_client.apicurio_service[each.key].service_account_user_id
   group_ids = [keycloak_group.corp[each.value].id]
+}
+
+# --- Client de demonstração da API (spec 008, FR-005): client credentials, escopos só quando pedidos.
+resource "keycloak_openid_client" "golden_demo" {
+  realm_id                 = keycloak_realm.payin.id
+  client_id                = "golden-demo"
+  name                     = "golden-demo"
+  enabled                  = true
+  access_type              = "CONFIDENTIAL"
+  standard_flow_enabled    = false
+  service_accounts_enabled = true
+  access_token_lifespan    = 300
+  client_secret            = sensitive(trimspace(file("${local.secrets}/oidc-golden-demo-client-secret")))
+}
+
+resource "keycloak_client_scope_assignments" "golden_demo" {
+  realm_id        = keycloak_realm.payin.id
+  client_id       = keycloak_openid_client.golden_demo.id
+  default_scopes  = ["acr", "basic", "roles"]
+  optional_scopes = [for s in ["hello:read", "platform:ping"] : keycloak_openid_client_scope.api[s].name]
 }

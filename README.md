@@ -11,7 +11,8 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 | F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
 | F1 | Plataforma: plano corporativo, cluster kind com GitOps, espelho no GitHub | concluída |
 | F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz com OTel Collector (F2.2) | concluída |
-| F3+ | Golden path, domínio | — |
+| F3 | Golden path: templates de CI, chart, preset, `kotlin-commons` e `hello-kotlin` | concluída |
+| F4+ | Domínio pay-in | — |
 
 ## Requisitos
 
@@ -247,6 +248,37 @@ antes da amostragem. Retenção: 3 dias para logs e traces, 7 para métricas.
 - **Painéis e regras vêm do `gitops`** (`telemetry/config/`). Uma edição manual num objeto `payin` é desfeita
   em até 15 minutos; objetos com outro nome não são tocados.
 
+## Golden path
+
+Um serviço novo usa só peças prontas ([spec 007](specs/007-golden-path-platform/spec.md),
+[spec 008](specs/008-golden-path-service/spec.md)):
+
+| Peça | Projeto no GitLab | O que dá |
+|---|---|---|
+| Pipeline | `platform/ci-templates` | `spec-check`, lint, testes, scans, imagem, versão, deploy em dev, smoke e MR para hml |
+| Chart | `platform/charts` | `service-base`: deployment, rota, JWT na borda, telemetria |
+| Preset | `platform/speckit-payin` | `payin-base` para o Spec Kit |
+| Biblioteca | `libs/kotlin-commons` | `Money`, segurança, log, telemetria e plugin Gradle |
+
+```bash
+task service:new NAME=exemplo TEAM=plataforma   # projeto, esqueleto, Spec Kit e pastas do gitops
+```
+
+1. Aceite o MR do `gitops` e depois o do esqueleto. O pipeline da `main` leva a dev sozinho.
+2. Aceite o MR `chore(hml): promove ...` no `gitops` para ir a hml, com o mesmo digest.
+3. Faça commit da linha nova em `config/projects.yaml`.
+4. Primeira feature: `/speckit-specify` no clone em `~/src/<nome>`.
+
+| Comando | O que faz |
+|---|---|
+| `task golden:check` | Prova runners, registry, chart, templates e preset |
+| `task golden:hello ENV=dev` | Chama o `hello-kotlin` com token real e acha o trace e o log no SigNoz |
+| `task service:preset DIR=...` | Instala ou atualiza o Spec Kit e o preset num repositório |
+
+As versões em uso ficam em [`scripts/lib/golden.sh`](scripts/lib/golden.sh).
+
+**Atenção:** projeto sem espelho no GitHub só existe no GitLab local. O `down:purge` avisa quais se perderiam.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
@@ -274,6 +306,8 @@ antes da amostragem. Retenção: 3 dias para logs e traces, 7 para métricas.
 | `https://signoz.localtest.me` responde 403 | Usuário sem um dos três grupos | Conferir os grupos no Keycloak, sair em `/oauth2/logout` e entrar de novo |
 | `task telemetry:probe`: ✘ `log` ou `trace com erro` | Coletor ou SigNoz ainda subindo | `kubectl --context kind-payin -n observability get pods`; repetir |
 | `telemetry-config` *Degraded* no Argo CD | Painel sem dados depois de 5 min | `kubectl --context kind-payin -n observability logs job/telemetry-config` |
+| Pod em `ImagePullBackOff` com "connection refused" em `gitlab.localtest.me` | Nó sem os nomes da borda | `task cluster:up` religa a rede; `task golden:check` confirma |
+| Gradle: "PKIX path building failed" | JDK novo, ainda sem a CA local | `task ca:init` |
 | Espelho do `gitops` com erro de autenticação | Deploy key ausente ou de um espelho anterior | `task github:mirror` |
 | `tofu:apply` recusa o gitlab: "GitHub não respondeu" | Sem rede: sem saber se o `payin-gitops` existe, nada é aplicado | Repetir com rede |
 | `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |

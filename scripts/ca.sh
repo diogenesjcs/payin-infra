@@ -20,6 +20,23 @@ distro_trusts_ca() {
   openssl verify -CAfile "$SYSTEM_BUNDLE" "$CA_CERT" >/dev/null 2>&1
 }
 
+# O JDK do mise tem repositório próprio de CAs; Gradle e serviços locais falam com o GitLab e o
+# Keycloak (spec 008, FR-008). Refeito quando o JDK muda de versão: basta repetir o task ca:init.
+jdk_trust_ca() {
+  local home
+  home="$(mise where java 2>/dev/null || true)"
+  if [ -z "$home" ]; then ok "confiança no JDK" "JDK não instalado (rode task tools e repita)"; return; fi
+  if keytool -list -cacerts -storepass changeit -alias payin-ca 2>/dev/null | grep -q trustedCertEntry \
+      && [ "$(keytool -exportcert -rfc -cacerts -storepass changeit -alias payin-ca 2>/dev/null | openssl x509 -noout -serial | cut -d= -f2)" = "$(ca_serial)" ]; then
+    ok "confiança no JDK" "já confia na CA"
+    return
+  fi
+  keytool -delete -cacerts -storepass changeit -alias payin-ca >/dev/null 2>&1 || true
+  if keytool -importcert -noprompt -cacerts -storepass changeit -alias payin-ca -file "$CA_CERT" >/dev/null 2>&1; then
+    ok "confiança no JDK" "CA instalada em $home"
+  else fail "confiança no JDK" "keytool falhou em $home"; fi
+}
+
 cmd_init() {
   command -v mkcert >/dev/null 2>&1 || die "mkcert não encontrado (rode task tools)"
   section "CA local"
@@ -48,6 +65,7 @@ cmd_init() {
   fi
   chmod 600 "$CA_KEY"
   chmod 644 "$CA_CERT"
+  jdk_trust_ca
   summary
 }
 

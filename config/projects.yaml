@@ -1,0 +1,13 @@
+# Projetos do GitLab, abaixo do grupo payin (ADR-0029; spec 007, FR-013). Lido por tofu/gitlab e pelos
+# scripts/{tofu,github-mirror}.sh.
+#   github:   espelho (convenções §2). O push mirror e a restauração por import só ligam quando o
+#             repositório existe no GitHub; criá-lo é decisão da pessoa.
+#   pipeline: o merge exige pipeline verde (ADR-0027). Ligar só depois do primeiro .gitlab-ci.yml.
+#   packages: public = o Package Registry aceita leitura sem credencial (spec 008).
+projects:
+  - {path: platform/gitops, github: payin-gitops, pipeline: false}
+  - {path: platform/ci-templates, github: payin-ci-templates, pipeline: true}
+  - {path: platform/charts, github: payin-charts, pipeline: true}
+  - {path: platform/speckit-payin, github: payin-speckit-payin, pipeline: true}
+  - {path: libs/kotlin-commons, github: payin-kotlin-commons, pipeline: true, packages: public}
+  - {path: services/hello-kotlin, github: payin-hello-kotlin, pipeline: true}

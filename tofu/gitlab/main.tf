@@ -6,7 +6,9 @@ locals {
   admins    = { for u in local.users : u.username => u if contains(u.groups, "platform-admins") }
   subgroups = toset(["platform", "contracts", "libs", "services", "quality"])
   # architecture e platform/infra ficam no GitHub (ADR-0039).
-  platform_projects = toset(["gitops", "ci-templates", "charts", "speckit-payin"])
+  projects = { for p in yamldecode(file("${path.module}/../../config/projects.yaml")).projects : p.path => p }
+  # Projetos cujo espelho existe no GitHub: voltam de lá depois de um purge e recebem push mirror.
+  mirrored = { for k, p in local.projects : k => "github.com/${var.github_owner}/${p.github}.git" if contains(var.github_repos, p.github) }
 }
 
 provider "gitlab" {
@@ -53,23 +55,24 @@ resource "gitlab_group" "sub" {
   }
 }
 
-resource "gitlab_project" "platform" {
-  for_each         = local.platform_projects
-  name             = each.key
-  path             = each.key
-  namespace_id     = gitlab_group.sub["platform"].id
+resource "gitlab_project" "this" {
+  for_each         = local.projects
+  name             = basename(each.key)
+  path             = basename(each.key)
+  namespace_id     = gitlab_group.sub[dirname(each.key)].id
   visibility_level = "internal"
   default_branch   = "main"
 
-  # O gitops volta do payin-gitops quando ele existe (FR-012); os outros nascem com README.
-  initialize_with_readme = each.key == "gitops" && local.gitops_github != "" ? null : true
-  import_url             = each.key == "gitops" && local.gitops_github != "" ? "https://${local.gitops_github}" : null
+  # Volta do espelho quando ele existe (spec 004, FR-012); os outros nascem com README.
+  initialize_with_readme = contains(keys(local.mirrored), each.key) ? null : true
+  import_url             = contains(keys(local.mirrored), each.key) ? "https://${local.mirrored[each.key]}" : null
 
-  # ADR-0027: merge por MR com squash. Pipeline obrigatório: ligado pelo bloco que trouxer o pipeline.
+  # ADR-0027: merge por MR com squash. Num projeto sem pipeline, exigi-lo bloquearia todos os MRs.
   merge_method                          = "merge"
   squash_option                         = "always"
-  only_allow_merge_if_pipeline_succeeds = false
+  only_allow_merge_if_pipeline_succeeds = each.value.pipeline
   remove_source_branch_after_merge      = true
+  package_registry_access_level         = try(each.value.packages, "enabled")
 
   # O import por URL precisa de import_sources ligado antes da criação.
   depends_on = [gitlab_application_settings.this]
@@ -101,7 +104,7 @@ provider "vault" {
 
 # Leitura do gitops pelo Argo CD.
 resource "gitlab_project_deploy_token" "argocd" {
-  project  = gitlab_project.platform["gitops"].id
+  project  = gitlab_project.this["platform/gitops"].id
   name     = "argocd"
   username = "argocd"
   scopes   = ["read_repository"]
@@ -132,43 +135,53 @@ resource "vault_kv_secret_v2" "runner_token" {
   })
 }
 
-# --- Espelho do gitops no GitHub (spec 004, FR-011, FR-012; research R9)
+# --- Espelhos no GitHub (spec 004, FR-011, FR-012; spec 007, FR-013)
 
 variable "github_owner" {
-  description = "Dono do payin-gitops no GitHub quando o repositório existe (o tofu.sh confere); vazio desliga espelho e import"
+  description = "Dono dos espelhos no GitHub"
   type        = string
-  default     = ""
+}
+
+variable "github_repos" {
+  description = "Espelhos de config/projects.yaml que existem no GitHub (o tofu.sh confere)"
+  type        = list(string)
 }
 
 variable "github_host_keys" {
   description = "Chaves SSH do github.com (api.github.com/meta), lidas pelo tofu.sh"
   type        = list(string)
-  default     = []
-}
-
-locals {
-  gitops_github = var.github_owner == "" ? "" : "github.com/${var.github_owner}/payin-gitops.git"
 }
 
 # Só ramos protegidos (a main); a chave é gerada pelo GitLab e a parte pública vira deploy key com
-# escrita no payin-gitops (scripts/github-mirror.sh).
-resource "gitlab_project_push_mirror" "gitops" {
-  count                   = local.gitops_github == "" ? 0 : 1
-  project                 = gitlab_project.platform["gitops"].id
-  url                     = "ssh://git@${local.gitops_github}"
+# escrita no espelho (scripts/github-mirror.sh).
+resource "gitlab_project_push_mirror" "this" {
+  for_each                = local.mirrored
+  project                 = gitlab_project.this[each.key].id
+  url                     = "ssh://git@${each.value}"
   auth_method             = "ssh_public_key"
   host_keys               = var.github_host_keys
   only_protected_branches = true
   keep_divergent_refs     = false
 }
 
-data "gitlab_project_mirror_public_key" "gitops" {
-  count      = length(gitlab_project_push_mirror.gitops)
-  project_id = gitlab_project.platform["gitops"].id
-  mirror_id  = gitlab_project_push_mirror.gitops[0].mirror_id
+# Endereços antigos no estado (spec 004): nada é recriado.
+moved {
+  from = gitlab_project.platform["gitops"]
+  to   = gitlab_project.this["platform/gitops"]
 }
-
-output "gitops_mirror_public_key" {
-  description = "Chave pública do espelho, para a deploy key do payin-gitops"
-  value       = one(data.gitlab_project_mirror_public_key.gitops[*].public_key)
+moved {
+  from = gitlab_project.platform["ci-templates"]
+  to   = gitlab_project.this["platform/ci-templates"]
+}
+moved {
+  from = gitlab_project.platform["charts"]
+  to   = gitlab_project.this["platform/charts"]
+}
+moved {
+  from = gitlab_project.platform["speckit-payin"]
+  to   = gitlab_project.this["platform/speckit-payin"]
+}
+moved {
+  from = gitlab_project_push_mirror.gitops[0]
+  to   = gitlab_project_push_mirror.this["platform/gitops"]
 }

@@ -91,22 +91,24 @@ run_module() {
   ok "$m" "$msg"
 }
 
-# Espelho e import do gitops só quando o payin-gitops existe (spec 004, research R9). Sem resposta
-# do GitHub não aplica nada: o espelho sumiria do estado.
-gitops_github_vars() {
-  local rc=0
-  github_gitops_exists || rc=$?
-  case "$rc" in
-    0)
-      TF_VAR_github_owner="$(github_owner)"
-      TF_VAR_github_host_keys="$(curl -sS --fail --max-time 10 https://api.github.com/meta | jq -c '.ssh_keys')" \
-        || { fail "payin-gitops" "sem as chaves SSH de api.github.com/meta"; return 1; }
-      export TF_VAR_github_owner TF_VAR_github_host_keys
-      ok "payin-gitops" "existe: espelho e import ligados"
-      ;;
-    1) ok "payin-gitops" "não existe: sem espelho" ;;
-    *) fail "payin-gitops" "GitHub não respondeu; nada aplicado no gitlab"; return 1 ;;
-  esac
+# Espelho e import só dos projetos cujo repositório existe no GitHub (spec 004, R9; spec 007). Sem
+# resposta do GitHub não aplica nada: os espelhos sumiriam do estado.
+github_vars() {
+  local r rc repos=()
+  for r in $(github_mirror_repos); do
+    rc=0; github_repo_exists "$r" || rc=$?
+    case "$rc" in
+      0) repos+=("$r") ;;
+      1) ok "$r" "não existe no GitHub: sem espelho" ;;
+      *) fail "$r" "GitHub não respondeu; nada aplicado no gitlab"; return 1 ;;
+    esac
+  done
+  TF_VAR_github_owner="$(github_owner)"
+  TF_VAR_github_repos="$(jq -nc '$ARGS.positional' --args "${repos[@]}")"
+  TF_VAR_github_host_keys="$(curl -sS --fail --max-time 10 https://api.github.com/meta | jq -c '.ssh_keys')" \
+    || { fail "GitHub" "sem as chaves SSH de api.github.com/meta"; return 1; }
+  export TF_VAR_github_owner TF_VAR_github_repos TF_VAR_github_host_keys
+  ok "espelhos" "${repos[*]:-nenhum}"
 }
 
 main() {
@@ -120,7 +122,7 @@ main() {
   for m in $modules; do
     if [ "$m" = gitlab ]; then
       "$REPO_ROOT/scripts/gitlab-token.sh" ensure
-      gitops_github_vars || { summary || true; exit 1; }
+      github_vars || { summary || true; exit 1; }
     fi
     if [ "$m" = cluster ]; then
       TF_VAR_kubernetes_ca_pem="$(cluster_ca)" || true

@@ -33,8 +33,8 @@ Consultas e testes em 2026-12-22. O que não foi executado está marcado **a con
 - `include:project` com `ref` na tag e `spec:inputs`. O YAML não carrega scripts, então o job clona o
   `ci-templates` na mesma tag com o `CI_JOB_TOKEN`, liberado na lista de projetos do `ci-templates`.
 - Rejeitado: script embutido no YAML, impossível de testar fora do GitLab.
-- `spec-check` em Bash, com `git` e `jq`; "feature entregue" é a que o `specs/README.md` da **branch de
-  destino** marca como `entregue`.
+- `spec-check` em Bash, com `git` e `jq`; "feature entregue" é a que já
+  está na **branch de destino**: só entra lá com tarefas e checklists fechados.
 
 ## R5. Versão e entrega
 
@@ -47,21 +47,22 @@ Consultas e testes em 2026-12-22. O que não foi executado está marcado **a con
 ## R6. Chart `service-base`
 
 - Chart de aplicação, não de biblioteca: cada serviço declara só valores, como pede a ADR-0008.
-- Recursos: Deployment, Service, ServiceAccount, HTTPRoute, SecurityPolicy (JWT), PDB, HPA opcional, NetworkPolicy
-  própria, ExternalSecret por entrada. OTel por variáveis de ambiente padrão; não há Prometheus Operator, então não há ServiceMonitor.
+- Recursos: Deployment, Service, ServiceAccount, HTTPRoute, SecurityPolicy (JWT), PDB, HPA opcional e
+  ExternalSecret por entrada; as NetworkPolicies são as do ambiente. OTel por variáveis de ambiente padrão; não há Prometheus Operator, então não há ServiceMonitor.
 - JWKS: o Envoy busca `https://sso.localtest.me/realms/payin/...`; o `Backend` com a CA local já é usado pelo SigNoz (006).
-  Aqui ele nasce em cada ambiente, no `gitops`.
+  Aqui ele nasce no chart, um por serviço: sem uma rota que a use, a `BackendTLSPolicy` fica sem status e o Argo CD
+  nunca a dá por saudável.
 
 ## R7. Aplicações de serviço
 
-- `ApplicationSet` com gerador de arquivos em `services/*/*/app.yaml`. Fontes: chart OCI na versão indicada e os valores da pasta.
+- `ApplicationSet` que combina `app.yaml` e `image.yaml` de `services/<nome>/<ambiente>`: a aplicação só nasce com a primeira imagem. Fontes: chart OCI na versão indicada e os valores da pasta.
 - `cluster.sh` já espera todas as aplicações, inclusive as geradas.
 
 ## R8. Preset
 
 - Templates com estratégia `append`; comando de checklist com `wrap` (`{CORE_TEMPLATE}`), formatos do Spec Kit 1.5.1.
-- Instalação pela URL do arquivo da tag. Projetos do grupo são `internal`: a URL exige login. **A confirmar** a instalação
-  por token; plano B: clone e `--dev`.
+- Instalação pela URL do arquivo da tag. Projetos do grupo são `internal`: a URL exige login. Adotado o plano B: o script baixa
+  o conteúdo da tag pela API e instala com `--dev`, sem token em URL.
 
 ## R9. Ferramentas fora do repositório (#15)
 
@@ -71,3 +72,11 @@ Consultas e testes em 2026-12-22. O que não foi executado está marcado **a con
 
 - Runner de integração em repouso: ~64 MiB. Job de build: até 3 GiB; DinD: até 2 GiB. Um job de integração por vez;
   no runner comum, no máximo 3 jobs. Pico estimado de 4 GiB sobre os 12,2 GiB medidos na F2.
+
+## Constatado na implementação
+
+- O registry delega o login ao GitLab: os nós precisam também do nome `gitlab.localtest.me`, não só do registry.
+- Dois pipelines simultâneos da `main` calculavam a mesma versão. A partir da `ci-templates` v1.0.4, cada merge tem número
+  próprio, e um pipeline antigo não volta a versão do ambiente.
+- O compilador do Kotlin em processo à parte levava o job de integração acima de 3 GiB; o template o roda no Gradle.
+- O log de acesso padrão do Envoy Gateway traz a query string. O `gitops` agora define o formato sem ela.
