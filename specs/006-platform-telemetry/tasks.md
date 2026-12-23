@@ -76,10 +76,10 @@ description: "Tarefas da feature 006-platform-telemetry"
 ## Phase 8: US6 — Recriação e fechamento (P2)
 
 - [X] T023 [US6] `cluster:recreate` duas vezes e as quatro provas (SC-005); medir memória (SC-006)
-- [ ] T024 [P] [US6] Varredura de segredos (SC-007)
-- [ ] T025 [US6] **Pedir aprovação** e rodar `down:purge` e a subida completa, medida (US6-2)
+- [X] T024 [P] [US6] Varredura de segredos (SC-007)
+- [ ] T025 **(dispensado pela pessoa em 2026-12-22; ver notas em research.md)** [US6] **Pedir aprovação** e rodar `down:purge` e a subida completa, medida (US6-2)
 - [X] T026 [P] README (FR-015)
-- [ ] T027 [P] `payin-architecture`: convenções §1, §3 e §5, nota na ADR-0019, valores medidos no roadmap
+- [X] T027 [P] `payin-architecture`: convenções §1, §3 e §5, nota na ADR-0019, valores medidos no roadmap
 - [ ] T028 Desvios em `research.md`, spec entregue, `specs/README.md`; PR de implementação e login da pessoa no navegador
 - [ ] T029 Depois do merge: fechar a #21 e o milestone F2; criar as issues da F3
 

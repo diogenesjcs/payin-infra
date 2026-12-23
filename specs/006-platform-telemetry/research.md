@@ -186,6 +186,9 @@ Argo CD) e 729 s com ele na onda 3. O primeiro *checkpoint* do PostgreSQL caiu d
 fila de imagens: cada nó baixa uma por vez, e uma imagem chegou a esperar 92 s. As quatro provas e o login passaram depois
 das duas.
 
+**Recriação do zero (US6-2, T025):** não executada. A pessoa dispensou o `down:purge` em 2026-12-22, depois das duas
+recriações do cluster. A subida completa a partir dos volumes vazios foi medida só na F1 (531 s), sem dados nem telemetria.
+
 **Memória:** 12,2 GiB nos contêineres (*anon* + kernel dos cgroups), abaixo dos 20 GB. A máquina de 32 GB fica apertada: o
 WSL guarda cache e não devolve ao Windows, que chegou a 1,0 GB livre.
 
