@@ -93,7 +93,7 @@ tasks:
       - ./scripts/tofu.sh apply
 
   github:mirror:
-    desc: Registra a chave do push mirror do gitops como deploy key com escrita no payin-gitops (usa o gh)
+    desc: Registra a chave do push mirror de cada projeto no seu espelho do GitHub, se ele existir (usa o gh)
     cmds:
       - ./scripts/github-mirror.sh
 
@@ -122,6 +122,11 @@ tasks:
     desc: "Provoca um alerta e espera o e-mail no Mailpit (até 5 min)"
     cmds:
       - ./scripts/telemetry-alert-test.sh
+
+  golden:check:
+    desc: "Prova as peças do golden path: runners, registry, chart, templates de CI e preset"
+    cmds:
+      - ./scripts/golden-check.sh
 
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)

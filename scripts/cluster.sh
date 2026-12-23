@@ -21,7 +21,7 @@ GITOPS_URL="https://gitlab.localtest.me/$GITOPS_PROJECT.git"
 ARGOCD_CHART_REPO="https://argoproj.github.io/argo-helm"
 ARGOCD_CHART_VERSION="10.20.12"
 # Caminhos do cofre que o cluster consome (data-model, Caminhos novos).
-KV_PATHS="platform/ca platform/argocd/repo platform/argocd/oidc-client-secret platform/gitlab-runner/token"
+KV_PATHS="platform/ca platform/argocd/repo platform/argocd/oidc-client-secret platform/gitlab-runner/token platform/gitlab-runner/integration-token platform/registry"
 
 k() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 
@@ -126,12 +126,18 @@ connect_planes() {
   local svc c net_alias
   for svc in traefik openbao mailpit; do
     c="$(corp_container "$svc")"
+    # Traefik ligado antes da spec 007, sem o nome do registry: religa com os dois nomes.
+    if [ "$svc" = traefik ] && docker inspect -f '{{json .NetworkSettings.Networks.kind}}' "$c" \
+        | jq -e '. != null and ((.Aliases // []) | index("registry.localtest.me") | not)' >/dev/null; then
+      docker network disconnect kind "$c"
+    fi
     if docker inspect -f '{{json .NetworkSettings.Networks}}' "$c" | jq -e 'has("kind")' >/dev/null; then
       ok "$svc" "já na rede kind"
     else
       net_alias=()
       case "$svc" in
-        traefik) net_alias=(--alias payin-edge) ;;
+        # O containerd dos nós usa o DNS do Docker, não o CoreDNS (spec 007, research R3).
+        traefik) net_alias=(--alias payin-edge --alias registry.localtest.me) ;;
         mailpit) net_alias=(--alias payin-mail) ;;
       esac
       docker network connect "${net_alias[@]}" kind "$c"
@@ -166,7 +172,7 @@ argocd_bootstrap() {
     k -n "$ns" create configmap payin-ca --from-file=ca.crt="$CA_CERT" --dry-run=client -o yaml | apply_stdin
   done
   k -n argocd create configmap argocd-tls-certs-cm --from-file=gitlab.localtest.me="$CA_CERT" \
-    --dry-run=client -o yaml \
+    --from-file=registry.localtest.me="$CA_CERT" --dry-run=client -o yaml \
     | k label --local -f - app.kubernetes.io/name=argocd-tls-certs-cm app.kubernetes.io/part-of=argocd -o yaml \
     | apply_stdin
   ok "CA local" "ConfigMaps payin-ca e argocd-tls-certs-cm"

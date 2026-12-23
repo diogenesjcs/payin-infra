@@ -52,6 +52,20 @@ install_tools() {
   rm -f "$log"
 }
 
+# As ferramentas valem em qualquer pasta da distro (spec 007, FR-015): o mise.toml daqui entra como
+# configuração global; um mise.toml no repositório em uso prevalece.
+link_global() {
+  local link="$HOME/.config/mise/conf.d/payin.toml"
+  if [ "$(readlink "$link" 2>/dev/null)" = "$REPO_ROOT/mise.toml" ]; then
+    step "ferramentas já disponíveis em toda a distro"
+    return
+  fi
+  [ ! -e "$link" ] || [ -L "$link" ] || die "$link existe e não é um link: confira o arquivo antes de continuar"
+  mkdir -p "$(dirname "$link")"
+  ln -sfn "$REPO_ROOT/mise.toml" "$link"
+  step "ferramentas disponíveis em toda a distro ($link)"
+}
+
 activate_shell() {
   local rc="$HOME/.bashrc"
   if grep -qF 'mise activate bash' "$rc" 2>/dev/null; then
@@ -82,6 +96,7 @@ configure_claude() {
 main() {
   install_mise
   install_tools
+  link_global
   activate_shell
   configure_claude
   step "pronto"
