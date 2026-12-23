@@ -1,0 +1,4 @@
+include:
+  - project: payin/platform/ci-templates
+    ref: __CI__
+    file: /templates/kotlin-service.yml

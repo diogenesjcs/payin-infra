@@ -128,6 +128,23 @@ tasks:
     cmds:
       - ./scripts/golden-check.sh
 
+  golden:hello:
+    desc: "Chama o hello-kotlin com token real e acha o trace e o log no SigNoz (ENV=dev|hml)"
+    cmds:
+      - ./scripts/golden-hello.sh "{{.ENV | default "dev"}}"
+
+  service:new:
+    desc: "Cria um serviço Kotlin: projeto, esqueleto, Spec Kit e gitops (NAME=... TEAM=...)"
+    requires: {vars: [NAME, TEAM]}
+    cmds:
+      - ./scripts/service.sh new "{{.NAME}}" "{{.TEAM}}"
+
+  service:preset:
+    desc: "Instala ou atualiza o Spec Kit e o preset payin-base num repositório (DIR=...)"
+    requires: {vars: [DIR]}
+    cmds:
+      - ./scripts/service.sh preset "{{.DIR}}"
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:

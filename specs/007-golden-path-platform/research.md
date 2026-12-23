@@ -72,3 +72,11 @@ Consultas e testes em 2026-12-22. O que não foi executado está marcado **a con
 
 - Runner de integração em repouso: ~64 MiB. Job de build: até 3 GiB; DinD: até 2 GiB. Um job de integração por vez;
   no runner comum, no máximo 3 jobs. Pico estimado de 4 GiB sobre os 12,2 GiB medidos na F2.
+
+## Constatado na implementação
+
+- O registry delega o login ao GitLab: os nós precisam também do nome `gitlab.localtest.me`, não só do registry.
+- Dois pipelines simultâneos da `main` calculavam a mesma versão. A partir da `ci-templates` v1.0.4, cada merge tem número
+  próprio, e um pipeline antigo não volta a versão do ambiente.
+- O compilador do Kotlin em processo à parte levava o job de integração acima de 3 GiB; o template o roda no Gradle.
+- O log de acesso padrão do Envoy Gateway traz a query string. O `gitops` agora define o formato sem ela.

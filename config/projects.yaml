@@ -10,3 +10,4 @@ projects:
   - {path: platform/charts, github: payin-charts, pipeline: true}
   - {path: platform/speckit-payin, github: payin-speckit-payin, pipeline: true}
   - {path: libs/kotlin-commons, github: payin-kotlin-commons, pipeline: true, packages: public}
+  - {path: services/hello-kotlin, github: payin-hello-kotlin, pipeline: true}

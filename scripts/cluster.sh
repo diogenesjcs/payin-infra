@@ -126,9 +126,9 @@ connect_planes() {
   local svc c net_alias
   for svc in traefik openbao mailpit; do
     c="$(corp_container "$svc")"
-    # Traefik ligado antes da spec 007, sem o nome do registry: religa com os dois nomes.
+    # Traefik ligado antes das specs 007 e 008, sem os nomes do registry e do GitLab: religa com todos.
     if [ "$svc" = traefik ] && docker inspect -f '{{json .NetworkSettings.Networks.kind}}' "$c" \
-        | jq -e '. != null and ((.Aliases // []) | index("registry.localtest.me") | not)' >/dev/null; then
+        | jq -e '. != null and ((.Aliases // []) | contains(["registry.localtest.me", "gitlab.localtest.me"]) | not)' >/dev/null; then
       docker network disconnect kind "$c"
     fi
     if docker inspect -f '{{json .NetworkSettings.Networks}}' "$c" | jq -e 'has("kind")' >/dev/null; then
@@ -136,8 +136,9 @@ connect_planes() {
     else
       net_alias=()
       case "$svc" in
-        # O containerd dos nós usa o DNS do Docker, não o CoreDNS (spec 007, research R3).
-        traefik) net_alias=(--alias payin-edge --alias registry.localtest.me) ;;
+        # O containerd dos nós usa o DNS do Docker, não o CoreDNS (spec 007, research R3). O registry manda
+        # buscar o token no GitLab: o nó precisa dos dois nomes.
+        traefik) net_alias=(--alias payin-edge --alias registry.localtest.me --alias gitlab.localtest.me) ;;
         mailpit) net_alias=(--alias payin-mail) ;;
       esac
       docker network connect "${net_alias[@]}" kind "$c"

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Aprovada (2026-12-22, por delegação)
+**Status**: Entregue (2026-12-22)
 
 **Etapas do roadmap**: F3.2 ([issue #23](https://github.com/diogenesjcs/payin-architecture/issues/23)); fecha a F3
 

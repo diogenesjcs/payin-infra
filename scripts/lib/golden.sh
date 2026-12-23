@@ -1,6 +1,6 @@
 # Peças do golden path em uso (spec 007): versões fixadas e acesso aos repositórios de plataforma.
 # Uso: REPO_ROOT, paths.sh e openbao.sh carregados antes; source scripts/lib/golden.sh
-CI_TEMPLATES_REF="v1.0.0"
+CI_TEMPLATES_REF="v1.0.4"
 PRESET_REF="v1.0.0"
 SERVICE_BASE_VERSION="1.0.0"
 CHARTS_REGISTRY="registry.localtest.me/payin/platform/charts"
@@ -21,4 +21,10 @@ bao_get() {
 platform_checkout() {
   mkdir -p "$3"
   gitlab_api "/projects/payin%2Fplatform%2F$1/repository/archive.tar.gz?sha=$2" | tar -xz --strip-components=1 -C "$3"
+}
+KOTLIN_COMMONS_VERSION="0.1.1"
+
+# git autenticado no GitLab pelo token em arquivo; nada fica na URL nem na configuração. Uso: git_lab push ...
+git_lab() {
+  GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$REPO_ROOT/scripts/lib/git-askpass.sh" git "$@"
 }

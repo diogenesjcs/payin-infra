@@ -29,7 +29,10 @@ else fail "privilégio" "configuração inesperada dos runners"; fi
 section "registry"
 for n in $CLUSTER_NODES; do
   code="$(docker exec "$n" curl -sS -o /dev/null -w '%{http_code}' --max-time 5 https://registry.localtest.me/v2/ 2>/dev/null || true)"
-  if [ "$code" = 401 ]; then ok "$n" "alcança o registry com TLS válido"; else fail "$n" "registry respondeu ${code:-nada} (esperado 401)"; fi
+  # O registry delega o login ao GitLab; sem ele, o pull com credencial falha.
+  auth="$(docker exec "$n" curl -sS -o /dev/null -w '%{http_code}' --max-time 5 'https://gitlab.localtest.me/jwt/auth?service=container_registry' 2>/dev/null || true)"
+  if [ "$code" = 401 ] && [ "$auth" = 403 ]; then ok "$n" "alcança o registry e o login do GitLab com TLS válido"
+  else fail "$n" "registry respondeu ${code:-nada} (esperado 401) e o login, ${auth:-nada} (esperado 403, anônimo)"; fi
 done
 for ns in payin-dev payin-hml; do
   if k -n "$ns" get secret registry-payin >/dev/null 2>&1; then ok "$ns" "credencial de pull presente"; else fail "$ns" "sem o Secret registry-payin"; fi
