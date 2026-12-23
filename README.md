@@ -10,7 +10,7 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 |---|---|---|
 | F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
 | F1 | Plataforma: plano corporativo, cluster kind com GitOps, espelho no GitHub | concluída |
-| F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz com OTel Collector (F2.2) | em andamento |
+| F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz com OTel Collector (F2.2) | concluída |
 | F3+ | Golden path, domínio | — |
 
 ## Requisitos
