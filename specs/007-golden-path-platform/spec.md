@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-22
 
-**Status**: Em revisão
+**Status**: Aprovada (2026-12-22, por delegação)
 
 **Etapas do roadmap**: F3.1 ([issue #22](https://github.com/diogenesjcs/payin-architecture/issues/22)), bloco da [ADR-0039](https://github.com/diogenesjcs/payin-architecture/blob/main/docs/adr/0039-roadmap-condensado-e-sdd-por-bloco.md); inclui a [#15](https://github.com/diogenesjcs/payin-architecture/issues/15)
 
