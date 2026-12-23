@@ -9,7 +9,7 @@ locals {
     gitlab  = ["https://gitlab.localtest.me/users/auth/openid_connect/callback"]
     openbao = ["https://vault.localtest.me/ui/vault/auth/oidc/oidc/callback", "http://localhost:8250/oidc/callback"]
     argocd  = ["https://argocd.localtest.me/auth/callback"]
-    signoz  = ["https://signoz.localtest.me/*"]
+    signoz  = ["https://signoz.localtest.me/oauth2/callback"] # login no Gateway (spec 006, R5)
     grafana = ["https://insights.localtest.me/login/generic_oauth"]
   }
 

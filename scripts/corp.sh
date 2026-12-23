@@ -66,29 +66,42 @@ preflight() {
   fi
 }
 
+# Hosts da borda: os aliases de rede do compose.yaml, fonte única. O certificado lista cada um, sem curinga:
+# o cluster responde no mesmo IP, e com o curinga o navegador reaproveitava a conexão HTTP/2 de um lado
+# para falar com o outro (404 no login do SigNoz; spec 006).
+edge_hosts() {
+  sed -nE 's/^[[:space:]]*- ([a-z0-9-]+\.localtest\.me)[[:space:]]*$/\1/p' "$REPO_ROOT/compose.yaml" | sort -u
+}
+
 # Devolve 0 se o certificado da borda precisa ser (re)emitido (research R8).
 edge_cert_needs_issue() {
   [ -f "$EDGE_CERT" ] && [ -f "$EDGE_KEY" ] || return 0
   openssl verify -CAfile "$CA_CERT" "$EDGE_CERT" >/dev/null 2>&1 || return 0
   openssl x509 -in "$EDGE_CERT" -noout -checkend "$RENEW_BEFORE" >/dev/null 2>&1 || return 0
+  local names
+  names="$(openssl x509 -in "$EDGE_CERT" -noout -ext subjectAltName | grep -oE 'DNS:[^, ]+' | cut -d: -f2 | sort -u)"
+  [ "$names" = "$(edge_hosts)" ] || return 0
   return 1
 }
 
 EDGE_CERT_ISSUED=0
 edge_cert() {
   section "certificado da borda"
+  local hosts
+  mapfile -t hosts < <(edge_hosts)
+  [ "${#hosts[@]}" -gt 0 ] || die "nenhum host da borda em compose.yaml"
   if edge_cert_needs_issue; then
     command -v mkcert >/dev/null 2>&1 || die "mkcert não encontrado (rode task tools)"
     [ -d "$EDGE_CERT_DIR" ] || (umask 077 && mkdir "$EDGE_CERT_DIR")
     chmod 700 "$EDGE_CERT_DIR"
-    mkcert -cert-file "$EDGE_CERT" -key-file "$EDGE_KEY" '*.localtest.me' localtest.me >/dev/null 2>&1 \
+    mkcert -cert-file "$EDGE_CERT" -key-file "$EDGE_KEY" "${hosts[@]}" >/dev/null 2>&1 \
       || die "mkcert não emitiu o certificado da borda"
     chmod 600 "$EDGE_KEY"
     chmod 644 "$EDGE_CERT"
     EDGE_CERT_ISSUED=1
-    ok "*.localtest.me" "emitido, válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
+    ok "${#hosts[@]} hosts" "emitido, válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
   else
-    ok "*.localtest.me" "válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
+    ok "${#hosts[@]} hosts" "válido até $(openssl x509 -in "$EDGE_CERT" -noout -enddate | cut -d= -f2)"
   fi
 }
 

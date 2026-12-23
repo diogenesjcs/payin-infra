@@ -10,7 +10,7 @@ As decisões de arquitetura, o roadmap e as convenções ficam em [payin-archite
 |---|---|---|
 | F0 | Estação de trabalho: ferramentas fixadas, `task tools`, `task doctor` | concluída |
 | F1 | Plataforma: plano corporativo, cluster kind com GitOps, espelho no GitHub | concluída |
-| F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz (F2.2) | em andamento |
+| F2 | Dados e telemetria: PostgreSQL, Kafka com Apicurio e Valkey (F2.1); SigNoz com OTel Collector (F2.2) | concluída |
 | F3+ | Golden path, domínio | — |
 
 ## Requisitos
@@ -88,7 +88,7 @@ task tofu:apply          # configura Keycloak, OpenBao e GitLab; rodar de novo n
 | `ssh://git@gitlab.localtest.me:2222` | Git por SSH |
 | `https://sso.localtest.me` | Keycloak; realms `corp` (pessoas e ferramentas) e `payin` (API) |
 | `https://vault.localtest.me` | OpenBao |
-| `https://mail.localtest.me` | Mailpit; recebe os e-mails do GitLab |
+| `https://mail.localtest.me` | Mailpit; recebe os e-mails do GitLab e os alertas do SigNoz |
 | `https://edge.localtest.me` | Painel da borda, somente leitura |
 | Outro `*.localtest.me` | Repassado por SNI ao gateway do cluster em `127.0.0.1:8443` |
 
@@ -107,6 +107,7 @@ task tofu:apply          # configura Keycloak, OpenBao e GitLab; rodar de novo n
 | `teste-dev` | `payin-devs` | `~/.payin/secrets/keycloak-teste-dev-password` |
 | `teste-oncall` | `payin-devs`, `payin-oncall` | `~/.payin/secrets/keycloak-teste-oncall-password` |
 | `teste-admin` | `platform-admins` (administrador do GitLab) | `~/.payin/secrets/keycloak-teste-admin-password` |
+| `teste-externo` | nenhum (deve ser barrado no SigNoz) | `~/.payin/secrets/keycloak-teste-externo-password` |
 
 O root do GitLab (`~/.payin/secrets/gitlab-root-password`) é o acesso de emergência. Quem entrou
 pelo SSO não entra mais por senha local.
@@ -166,14 +167,15 @@ Daqui em diante, `task up` sobe os dois planos e `task down` para os dois.
 
 ### O que o cluster recebe do plano corporativo
 
-- **Rede:** o Traefik (alias `payin-edge`) e o OpenBao entram na rede Docker `kind`; o CoreDNS manda
+- **Rede:** o Traefik (alias `payin-edge`), o OpenBao e o Mailpit (alias `payin-mail`) entram na rede
+  Docker `kind`; o CoreDNS manda
   `gitlab`, `registry`, `sso`, `vault` e `mail.localtest.me` para o Traefik.
 - **CA local:** confiada pelos nós; `ConfigMap`s `payin-ca` criados pelo `cluster:up`; a chave fica em
   `kv/platform/ca` para o `ClusterIssuer` do cert-manager (risco aceito só aqui).
 - **Segredos:** External Secrets autentica no OpenBao pelo auth Kubernetes; um `ClusterSecretStore`
   por ambiente (`openbao-platform`, `openbao-dev`, `openbao-hml`), cada um só para os seus namespaces.
 - **Ambientes:** `payin-dev` e `payin-hml` com cota, `LimitRange` e NetworkPolicies (nada entra nem
-  sai, exceto DNS, o próprio namespace e o Gateway).
+  sai, exceto DNS, o próprio namespace, o Gateway e o envio de telemetria ao coletor).
 - **Runner:** runner da instância com executor Kubernetes; jobs viram pods em `gitlab-runner`.
 
 ## Dados da plataforma
@@ -216,6 +218,35 @@ Keycloak: `platform-admins` administra (inclusive as regras globais), `payin-dev
 Os dados de teste moram nos volumes do kind e somem num `task cluster:recreate`; bancos, tópicos,
 usuários e a regra global voltam do Git, e a prova recria o schema.
 
+## Telemetria
+
+SigNoz com ClickHouse e OTel Collector em dois níveis, no namespace `observability`
+([spec 006](specs/006-platform-telemetry/spec.md)). A interface fica em `https://signoz.localtest.me`, com
+login no Keycloak feito pelo Envoy Gateway: entra quem está em `payin-devs`, `payin-oncall` ou
+`platform-admins`.
+
+| Sinal | Como enviar |
+|---|---|
+| Logs | JSON na saída padrão, com `level`, `trace_id` e `span_id`; o coletor de nó recolhe |
+| Traces e métricas | OTLP para `otel-gateway.observability.svc.cluster.local`, `4317` (gRPC) ou `4318` (HTTP) |
+
+O coletor acrescenta `k8s.*`, `deployment.environment.name` e, se faltar, `service.name`. Traces com erro ou
+acima de 1 s ficam todos; dos demais ficam 20%. A métrica `payin.spans.calls` conta todos, porque sai
+antes da amostragem. Retenção: 3 dias para logs e traces, 7 para métricas.
+
+| Comando | O que faz |
+|---|---|
+| `task telemetry:probe ENV=dev` | Prova logs, traces, amostragem e redação no ambiente (cerca de 20 s) |
+| `task telemetry:alert-test` | Provoca um alerta e espera o e-mail no Mailpit (até 5 min; costuma levar de 3 a 4) |
+
+- **Todos são administradores no SigNoz:** o login está no Gateway, e o SigNoz roda sem autenticação
+  própria. Isso é aceitável só aqui.
+- **A redação é uma defesa adicional:** o coletor troca por `****` cartões, CPF e CNPJ com pontuação, JWT,
+  `Bearer` e valores de chaves como `password` e `token`. CPF e CNPJ sem pontuação só saem quando a chave
+  indica documento. O serviço continua obrigado a não registrar esses dados.
+- **Painéis e regras vêm do `gitops`** (`telemetry/config/`). Uma edição manual num objeto `payin` é desfeita
+  em até 15 minutos; objetos com outro nome não são tocados.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
@@ -240,6 +271,9 @@ usuários e a regra global voltam do Git, e a prova recria o schema.
 | Traefik `unhealthy` com o healthcheck estourando o tempo | Limite de memória baixo sob cgroup v2 | O `compose.yaml` já dá 256 MiB; conferir se não foi reduzido |
 | `task data:probe`: ✘ no token ou no registry | Keycloak fora do ar ou registry ainda subindo | `kubectl --context kind-payin -n payin-<amb> get pods`; repetir depois de `registry-app` pronto |
 | `task data:probe`: ✘ banco depois de `data:rotate` | `Secret` ainda não atualizado (refresh de 1 min) | Esperar 1 min e repetir |
+| `https://signoz.localtest.me` responde 403 | Usuário sem um dos três grupos | Conferir os grupos no Keycloak, sair em `/oauth2/logout` e entrar de novo |
+| `task telemetry:probe`: ✘ `log` ou `trace com erro` | Coletor ou SigNoz ainda subindo | `kubectl --context kind-payin -n observability get pods`; repetir |
+| `telemetry-config` *Degraded* no Argo CD | Painel sem dados depois de 5 min | `kubectl --context kind-payin -n observability logs job/telemetry-config` |
 | Espelho do `gitops` com erro de autenticação | Deploy key ausente ou de um espelho anterior | `task github:mirror` |
 | `tofu:apply` recusa o gitlab: "GitHub não respondeu" | Sem rede: sem saber se o `payin-gitops` existe, nada é aplicado | Repetir com rede |
 | `tofu:apply` do gitlab mostra "+ segundo passe" | Instância nova: o provider não envia `signup_enabled=false` ao criar as configurações | Nada; o segundo passe corrige e o apply seguinte dá "No changes" |

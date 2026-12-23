@@ -111,6 +111,18 @@ tasks:
     requires:
       vars: [CAMINHO]
 
+  telemetry:probe:
+    desc: "Prova de logs, traces, amostragem e redação de um ambiente (ENV=dev|hml)"
+    cmds:
+      - ./scripts/telemetry-probe.sh {{.ENV}}
+    requires:
+      vars: [ENV]
+
+  telemetry:alert-test:
+    desc: "Provoca um alerta e espera o e-mail no Mailpit (até 5 min)"
+    cmds:
+      - ./scripts/telemetry-alert-test.sh
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:

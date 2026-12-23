@@ -1,0 +1,29 @@
+{
+  "sensitive": [
+    {"name": "pan", "needle": "4111111111111111", "key": "obs", "value": "4111111111111111", "text": "pagou com 4111111111111111 no caixa"},
+    {"name": "pan-espacos", "needle": "5500 0000 0000 0004", "key": "obs", "value": "5500 0000 0000 0004", "text": "pagou com 5500 0000 0000 0004 no caixa"},
+    {"name": "pan-hifens", "needle": "6011-0000-0000-0004", "key": "obs", "value": "6011-0000-0000-0004", "text": "pagou com 6011-0000-0000-0004 no caixa"},
+    {"name": "pan-amex", "needle": "340000000000009", "key": "obs", "value": "340000000000009", "text": "pagou com 340000000000009 no caixa"},
+    {"name": "pan-numero", "needle": "4000000000000002", "key": "obs", "value": 4000000000000002, "text": "pagou com 4000000000000002 no caixa"},
+    {"name": "cpf", "needle": "123.456.789-09", "key": "obs", "value": "123.456.789-09", "text": "pagador 123.456.789-09 aprovado"},
+    {"name": "cpf-chave", "needle": "11144477735", "key": "cpf", "value": "11144477735", "text": "pagador cpf=11144477735 aprovado"},
+    {"name": "cpf-numero", "needle": "98765432100", "key": "payer_document", "value": 98765432100, "text": "pagador document: 98765432100 aprovado"},
+    {"name": "cnpj", "needle": "11.222.333/0001-81", "key": "obs", "value": "11.222.333/0001-81", "text": "loja 11.222.333/0001-81 aprovada"},
+    {"name": "cnpj-alfanumerico", "needle": "12.ABC.345/01DE-35", "key": "obs", "value": "12.ABC.345/01DE-35", "text": "loja 12.ABC.345/01DE-35 aprovada"},
+    {"name": "cnpj-chave", "needle": "45XYZ67801AB90", "key": "cnpj", "value": "45XYZ67801AB90", "text": "loja cnpj: 45XYZ67801AB90 aprovada"},
+    {"name": "jwt", "needle": "eyJzdWIiOiJwcm92YSJ9", "key": "obs", "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJwcm92YSJ9.YXNzaW5hdHVyYQ", "text": "recebido eyJhbGciOiJub25lIn0.eyJzdWIiOiJwcm92YSJ9.YXNzaW5hdHVyYQ na chamada"},
+    {"name": "bearer", "needle": "tokenopacodaprova123", "key": "obs", "value": "Bearer tokenopacodaprova123", "text": "cabecalho Bearer tokenopacodaprova123 recebido"},
+    {"name": "authorization", "needle": "cHJvdmE6c2VuaGE", "key": "Authorization", "value": "Basic cHJvdmE6c2VuaGE=", "text": "Authorization: Basic cHJvdmE6c2VuaGE= recebido"},
+    {"name": "senha", "needle": "valorsecretodaprova", "key": "db_password", "value": "valorsecretodaprova", "text": "conectando com password=valorsecretodaprova agora"},
+    {"name": "access-token", "needle": "outrovalordaprova", "key": "access_token", "value": "outrovalordaprova", "text": "resposta access_token=outrovalordaprova recebida"},
+    {"name": "auth-bearer", "needle": "terceirovalordaprova", "key": "authorization", "value": "Bearer terceirovalordaprova", "text": "chamada com authorization: Bearer terceirovalordaprova enviada"},
+    {"name": "json-em-texto", "needle": "quartovalordaprova", "key": "secret", "value": "quartovalordaprova", "text": "corpo {\"password\":\"quartovalordaprova\",\"ok\":true} recebido"}
+  ],
+  "harmless": [
+    {"name": "uuid", "needle": "0193f5a0-7c1e-7b3a-9d42-5e8f1a2b3c4d", "key": "payment_id", "value": "0193f5a0-7c1e-7b3a-9d42-5e8f1a2b3c4d", "text": "pagamento 0193f5a0-7c1e-7b3a-9d42-5e8f1a2b3c4d criado"},
+    {"name": "trace-id", "needle": "4bf92f3577b34da6a3ce929d0e0e4736", "key": "parent_trace", "value": "4bf92f3577b34da6a3ce929d0e0e4736", "text": "origem 4bf92f3577b34da6a3ce929d0e0e4736 vista"},
+    {"name": "data-ms", "needle": "1798063200000", "key": "created_at", "value": 1798063200000, "text": "criado em 1798063200000 pelo caixa"},
+    {"name": "centavos", "needle": "246813579", "key": "amount_cents", "value": 246813579, "text": "valor 246813579 capturado"},
+    {"name": "contador", "needle": "837465", "key": "tokens_used", "value": 837465, "text": "lidos 837465 registros"}
+  ]
+}
