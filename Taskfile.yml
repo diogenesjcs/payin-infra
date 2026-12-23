@@ -123,6 +123,11 @@ tasks:
     cmds:
       - ./scripts/telemetry-alert-test.sh
 
+  golden:check:
+    desc: "Prova as peças do golden path: runners, registry, chart, templates de CI e preset"
+    cmds:
+      - ./scripts/golden-check.sh
+
   gitlab:token:
     desc: Recria o token de administração do GitLab usado pelo OpenTofu (90 dias)
     cmds:

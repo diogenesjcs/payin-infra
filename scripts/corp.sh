@@ -14,6 +14,8 @@ source "$REPO_ROOT/scripts/lib/ports.sh"
 source "$REPO_ROOT/scripts/lib/compose-env.sh"
 # shellcheck source=lib/openbao.sh
 source "$REPO_ROOT/scripts/lib/openbao.sh"
+# shellcheck source=lib/github.sh
+source "$REPO_ROOT/scripts/lib/github.sh"
 cd "$REPO_ROOT"
 
 EDGE_PORTS="80 443"
@@ -168,6 +170,11 @@ cmd_purge() {
   printf 'Apaga contêineres e volumes do projeto payin-corp: %s\n' "${vols:-(nenhum volume)}"
   printf 'Apaga também o cluster kind %s (spec 004, FR-013)\n' "$CLUSTER_NAME"
   printf 'Move para %s/<data-hora>/: %s e %s\n' "$PURGED_DIR" "$TOFU_DIR" "$PRODUCED_SECRETS"
+  # Projetos do GitLab sem espelho no GitHub não voltam sozinhos (spec 007).
+  local project repo
+  while read -r project repo; do
+    github_repo_exists "$repo" </dev/null || printf '⚠ payin/%s não tem espelho confirmado no GitHub: o conteúdo se PERDE\n' "$project"
+  done < <(github_mirror_pairs)
   if [ -z "$answer" ]; then
     if [ -t 0 ]; then
       read -r -p 'Digite payin-corp para confirmar: ' answer || true

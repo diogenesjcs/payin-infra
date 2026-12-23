@@ -5,6 +5,6 @@
 #   pipeline: o merge exige pipeline verde (ADR-0027). Ligar só depois do primeiro .gitlab-ci.yml.
 projects:
   - {path: platform/gitops, github: payin-gitops, pipeline: false}
-  - {path: platform/ci-templates, github: payin-ci-templates, pipeline: false}
-  - {path: platform/charts, github: payin-charts, pipeline: false}
-  - {path: platform/speckit-payin, github: payin-speckit-payin, pipeline: false}
+  - {path: platform/ci-templates, github: payin-ci-templates, pipeline: true}
+  - {path: platform/charts, github: payin-charts, pipeline: true}
+  - {path: platform/speckit-payin, github: payin-speckit-payin, pipeline: true}

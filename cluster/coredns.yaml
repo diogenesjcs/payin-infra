@@ -18,6 +18,11 @@ data:
            name regex ^(gitlab|registry|sso|vault|mail)\.localtest\.me\.$ payin-edge.
            answer auto
         }
+        # Endereços por ambiente, para o smoke dos pipelines entrar pela borda (spec 007).
+        rewrite stop {
+           name regex ^[a-z0-9-]+\.(dev|hml)\.localtest\.me\.$ payin-edge.
+           answer auto
+        }
         kubernetes cluster.local in-addr.arpa ip6.arpa {
            pods insecure
            fallthrough in-addr.arpa ip6.arpa
